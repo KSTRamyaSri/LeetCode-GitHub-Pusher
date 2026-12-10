@@ -1,43 +1,64 @@
-<img src="./assets/gil-notebook.png" alt="Hi, I’m Gil! A small sprout mascot on light-green Japanese notebook grid paper." width="540">
+<p align="center">
+  <img src="./assets/gil-notebook.png" width="480" alt="Hi, I’m Gil! Gil on a light-green Japanese notebook grid.">
+</p>
 
-# LeetCode GitHub Pusher
+<h1 align="center">LeetCode GitHub Pusher</h1>
 
-<!-- DROP_MAIN_VIDEO_HERE: In GitHub’s README editor, drag Gil-What-Happens-After-Submit.mp4 onto the blank line below. Leave the generated attachment URL on a line by itself. -->
+<!-- VIDEO PLAYER: Drop Gil-What-Happens-After-Submit.mp4 on the blank line immediately below. Keep GitHub’s generated URL on its own line. -->
 
-[Watch the Submit-to-GitHub demo (MP4)](./assets/Gil-What-Happens-After-Submit.mp4)
+[Open the demo MP4 if the player isn’t available](./assets/Gil-What-Happens-After-Submit.mp4)
+
+---
+
+## 01 · The project
+
+**Solve on LeetCode. Keep the work on GitHub.**
+
+I built this Chrome extension to turn my accepted LeetCode submissions into a solution archive I can actually revisit. Gil guides the setup, and the extension takes care of the commit.
+
+| Feature | What it does |
+| :--- | :--- |
+| **Profile check** | Pushes only accepted submissions from the linked LeetCode profile. |
+| **Solution archive** | Keeps different approaches in the same language together and skips identical code. |
+| **Searchable dashboard** | Helps you find past problems and open the saved code. |
+| **Recent activity** | Updates the solutions repository’s README with the last 10 days of activity. |
 
 <details>
-<summary>Project overview video</summary>
+<summary><strong>Watch the project overview</strong></summary>
 
-<!-- DROP_OVERVIEW_VIDEO_HERE: Drag LeetCode-GitHub-Pusher-Demo-Preview.mp4 onto the blank line below. -->
+<!-- OVERVIEW PLAYER: Drop LeetCode-GitHub-Pusher-Demo-Preview.mp4 on the blank line immediately below. -->
 
-[Watch the project overview (MP4)](./assets/LeetCode-GitHub-Pusher-Demo-Preview.mp4)
+[Open the overview MP4](./assets/LeetCode-GitHub-Pusher-Demo-Preview.mp4)
 
 </details>
 
-A Chrome extension that saves accepted LeetCode solutions to your own GitHub repository. It checks that the submission came from your linked LeetCode account before pushing. Same-language approaches can stay together, and the extension skips identical code.
+## 02 · What you’ll see
 
-## A look inside
+### Gil’s dashboard
 
-**Gil’s dashboard** · Check sync activity and search your saved solutions.
+Link your accounts, check sync activity, and search your solution history.
 
-<img src="./assets/dashboard.png" alt="The extension dashboard with Gil and searchable solution history" width="900">
+<img src="./assets/dashboard.png" width="860" alt="LeetCode GitHub Pusher dashboard with Gil and search">
 
-**Your solutions README** · See the code archive and recent activity in the destination repository.
+### Your solutions repository
 
-<img src="./assets/github.png" alt="Generated README in the GitHub solutions repository" width="900">
+The extension commits the code and updates the README in **your solutions repo**, separate from this source repository.
 
-## Try it
+<img src="./assets/github.png" width="860" alt="GitHub solutions repository showing its generated README">
 
-1. **Install locally.** Download the repository. In `chrome://extensions`, turn on **Developer mode**, choose **Load unpacked**, and select the folder with `manifest.json`.
-2. **Connect GitHub.** Create a separate solutions repository with an initial README. [Generate a fine-grained token](https://github.com/settings/personal-access-tokens/new) for that repository only, with **Contents → Read and write**, and verify it in the extension.
-3. **Link LeetCode.** Sign in to LeetCode and confirm that same profile in the extension. Refresh the tab and submit a solution.
-4. **Check the commit.** On **Accepted**, look in your solutions repository and dashboard. To archive a problem you solved before installing, submit it again.
+## 03 · Try it locally
+
+1. **Load the extension.** Download this repository. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the folder containing `manifest.json`.
+2. **Connect GitHub.** Create a separate solutions repository with an initial README. [Create a fine-grained token](https://github.com/settings/personal-access-tokens/new) for that repo only, with **Contents → Read and write**. Verify it in the extension dashboard.
+3. **Link LeetCode.** Sign in on LeetCode and confirm the same profile in the extension. Refresh the LeetCode tab.
+4. **Submit a solution.** Once LeetCode says **Accepted**, check the dashboard and the new GitHub commit. Previously solved problems can be archived by submitting them again.
 
 <details>
-<summary>Optional: Gemini study notes</summary>
+<summary><strong>Optional · Gemini study notes</strong></summary>
 
-GitHub syncing works without Gemini. To enable optional explanations, copy `.env.example` to a private `.env` beside `manifest.json`, set `GEMINI_API_KEY`, reload, and run **README studio → Test Gemini**. While enabled, the extension sends solution code and problem context to Gemini. Never commit your `.env` or tokens.
+GitHub sync works without Gemini. To enable explanations, copy `.env.example` to a private `.env` beside `manifest.json`, set `GEMINI_API_KEY`, and reload the extension. In the dashboard, use **README studio → Test Gemini**.
+
+When enabled, Gemini receives the solution code and problem context to generate study notes. Never commit your `.env` or share your API key or GitHub token.
 
 </details>
 
@@ -48,8 +69,10 @@ GitHub syncing works without Gemini. To enable optional explanations, copy `.env
 **KORADA SWARUPA TULASI RAMYA SRI**  
 B.Tech, 3rd Year · Computer Science and Engineering (CSE)
 
-I’d love to connect about browser extensions, DSA, and projects you’re building.
+I’d love to hear what you’re building or how you organize your own coding practice.
 
-<a href="https://www.linkedin.com/in/kstramyasri"><img src="./assets/linkedin-icon.png" alt="" width="22" height="22"> Connect on LinkedIn ↗</a>
+<a href="https://www.linkedin.com/in/kstramyasri">
+  <img src="./assets/linkedin-icon.png" width="20" height="20" alt="LinkedIn"> <strong>Connect on LinkedIn</strong> ↗
+</a>
 
 <sub>In-extension GitHub setup walkthroughs by <a href="https://sayscreen.com/how-to/github/create-a-repository">SayScreen</a>.</sub>
