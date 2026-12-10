@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="./assets/gil-overview-loop.png" alt="LeetCode GitHub Pusher. One accepted solve at a time. Featuring Gil, the mint-green sprout mascot." width="100%">
+  <img src="./assets/gil-overview-loop.gif" alt="LeetCode GitHub Pusher. One accepted solve at a time. Featuring Gil, the mint-green sprout mascot." width="100%">
 </p>
 
 <h1 align="center">LeetCode GitHub Pusher</h1>
@@ -19,7 +19,7 @@
 ### What happens after Submit?
 
 <p align="center">
-  <a href="./assets/Gil-What-Happens-After-Submit.mp4"><img src="./assets/gil-submit-loop.gif" alt="Animated demo: a learner clicks Submit, LeetCode returns Accepted, Gil checks the linked account, and the solution is committed to GitHub." width="720"></a>
+  <a href="./assets/Gil-What-Happens-After-Submit.mp4"></a>
 </p>
 
 **Submit → Accepted → Verify the linked LeetCode profile → Commit to GitHub.** If the result isn't Accepted or the account doesn't match, the extension doesn't push.  
