@@ -1,0 +1,49 @@
+LeetCode GitHub Pusher / v5.2.4 / complete unpacked extension
+
+FRESH INSTALL
+1. Extract the ZIP. Use the extracted folder that contains manifest.json.
+2. Open chrome://extensions, enable Developer mode, and load that folder via
+   Load unpacked. Disable other installed copies to prevent duplicate syncs.
+3. Open the extension dashboard. Gil's in-page player is shown first for an
+   unconfigured install. Press Play, or continue to setup.
+4. Verify GitHub with a fine-grained token scoped to your repo (Contents:
+   Read and write). Initialize the repository with a README first.
+5. Open a signed-in leetcode.com tab. Confirm the matching profile URL from
+   the dashboard, then refresh the LeetCode tab and submit an Accepted solution.
+   The sign-in must match the linked LeetCode profile, not your GitHub username.
+
+UPGRADE AN EXISTING INSTALL
+Back up the existing folder. Copy the full release over the same folder and
+reload its existing Chrome extension card to keep settings in that profile.
+If an old background.js holds your own key, move it to .env before replacing
+background.js. The new background worker deliberately ignores embedded keys
+or old Gemini storage values. Do not keep the old secret in a published copy.
+
+OPTIONAL: GEMINI KEY FOR PERSONAL UNPACKED USE
+1. In the folder containing manifest.json, copy .env.example to .env.
+   In Windows Notepad, Save as type: All files; File name: .env (not .env.txt).
+2. Set exactly one entry: GEMINI_API_KEY=YOUR_KEY_HERE (replace the placeholder).
+3. Reload the extension at chrome://extensions. Open README studio → Test Gemini.
+4. For a solution you already saved, choose it and click Generate next AI note.
+
+The key is read privately by the extension's background worker and sent in the
+API key header to Google Gemini only. Enabling Gemini sends solution code and
+problem context to Google for analysis. Without .env or a valid key, automatic
+GitHub archival still works; AI notes are unavailable.
+IMPORTANT: .env is a local plaintext config file, not a vault. Do not commit it,
+share the configured folder, or put it in the Chrome Web Store ZIP. .gitignore
+is included for convenience; it does not remove a file already committed or
+prevent it from being zipped.
+
+GIL VIDEO CREDITS
+Original GitHub screen recordings by SayScreen:
+https://sayscreen.com/how-to/github/create-a-repository
+https://sayscreen.com/how-to/github/create-a-personal-access-token
+Playback uses the original publicly hosted media in the extension's player, so
+it needs internet. Only playback requests contact media.sayscreen.com. The demo
+shows Read-only; LeetCode Pusher needs Contents → Read and write.
+
+SMOKE TEST BEFORE PUBLIC RELEASE
+Fresh Accepted from linked LeetCode account → archive; submission from another
+account → no GitHub write. Previously solved problems require resubmission.
+Run Test Gemini only if you provide your own key; no key is in this clean ZIP.

@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LeetCode Pusher</title>
+<style>
+
+:root{color-scheme:light;--ink:#172e26;--paper:#fffdf7;--white:#fff;
+  --mint:#def4e9;--mint-strong:#187650;--pink:#f8dcec;--lilac:#e6e6ff;--butter:#fff2ac;
+  --muted:#476057;--line:#d9e5dd;--lift:0 9px 24px #284c3510}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:#f1f8ee}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.5 system-ui,"Segoe UI",sans-serif}
+body:not(.full-settings){width:274px;min-width:274px}
+body.full-settings{background:#f1f8ee}
+a{color:#126440;text-underline-offset:3px}
+button,input,select{font:inherit;color:var(--ink);border:1px solid var(--line);border-radius:12px}
+button{min-height:42px;padding:8px 13px;background:var(--white);font-weight:740;cursor:pointer}
+button:not(:disabled):hover{border-color:#73a88f;background:#f1f8f3}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:3px solid #5b53c0;outline-offset:3px}
+.primary,.ticket button{background:var(--mint-strong);border-color:var(--mint-strong);color:white}
+button.primary:not(:disabled):hover,.ticket button:not(:disabled):hover{background:#115c3e;color:white}
+button.alt{background:var(--lilac);color:#373067;border-color:#cdcbed}
+.brand-lockup{display:inline-flex;gap:9px;align-items:center;font-size:14px;font-weight:850;letter-spacing:-.02em}
+.logo{width:32px;height:32px;display:block;flex:none}
+.kicker,.serial,.panel-head b{font:750 11px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.1em;text-transform:uppercase}
+.serial{background:var(--butter);color:#645006;border-radius:100px;padding:5px 9px;letter-spacing:.05em}
+.ticket{background:var(--paper);padding:14px 16px 16px}
+.ticket-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:11px;border-bottom:1px solid var(--line)}
+.ticket-head .brand-lockup{font-size:13px}
+.ticket-body{padding-top:10px}
+.gil-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ticket-number{font-size:49px;line-height:1;letter-spacing:-.075em;font-weight:880;font-variant-numeric:tabular-nums}
+.ticket-label{font-size:12px;font-weight:650;color:var(--muted);margin:5px 0 13px}
+.ticket button{width:100%;border-radius:11px;min-height:37px;font-size:13px}
+.mascot{display:grid;justify-items:center;margin-right:1px;color:#3d6251;font-size:11px;font-weight:750}
+.gil-art{display:block;width:61px;height:60px;overflow:visible;animation:float-gil 4.8s ease-in-out infinite}
+@keyframes float-gil{50%{transform:translateY(-4px) rotate(-2deg)}}
+.sheet{position:relative;width:min(1100px,calc(100% - 42px));margin:auto;padding:34px 0 45px;display:grid;gap:22px}
+.orbits{position:fixed;inset:0;overflow:hidden;pointer-events:none;opacity:.65}
+.orbit{position:absolute;width:300px;height:300px;border-radius:50%;border:1px dashed #a7ccba;animation:soft-orbit 34s linear infinite}
+.orbit i{display:block;position:absolute;top:-8px;left:50%;width:18px;height:18px;border-radius:6px;background:#e8a9d3;transform:rotate(35deg)}
+.orbit.one{right:-120px;top:10%}.orbit.two{left:-165px;top:48%;animation-direction:reverse}.orbit.two i{background:#b6b5f0}
+.orbit.three{display:none}
+@keyframes soft-orbit{to{transform:rotate(360deg)}}
+.hero{overflow:hidden;position:relative;border-radius:26px;background:var(--mint);padding:clamp(21px,5vw,52px);
+  display:grid;grid-template-columns:minmax(0,1.6fr) minmax(140px,1fr);align-items:center;gap:18px;border:1px solid #d0ead9}
+.hero .brand-lockup{font-size:17px}.hero .logo{width:40px;height:40px}
+.hero .kicker{color:#28634b;margin-top:16px}
+.hero h1{font-size:clamp(42px,7vw,75px);line-height:.99;letter-spacing:-.075em;margin:10px 0}
+.hero p{margin:12px 0 0;color:var(--muted);max-width:41ch}
+.sticker{min-height:194px;display:grid;place-items:center;position:relative;isolation:isolate}
+.sticker::before{content:"";width:180px;height:175px;position:absolute;z-index:-1;border-radius:43% 57% 58% 42%;
+  background:var(--butter);transform:rotate(-15deg)}
+.sticker::after{content:"✦";position:absolute;color:#9260a0;top:5px;right:10%;font-size:32px;transform:rotate(12deg)}
+.sticker .gil-art{width:142px;height:142px}
+.sticker-label{position:absolute;bottom:4px;right:10%;color:#304636;background:var(--pink);border-radius:99px;padding:6px 13px;font-size:13px;font-weight:800;transform:rotate(-7deg)}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+.panel{min-width:0;background:var(--white);border:1px solid var(--line);border-radius:19px;overflow:hidden;box-shadow:var(--lift)}
+.panel-head{display:flex;align-items:center;gap:10px;padding:13px 18px}
+.panel-head b{border-radius:50px;padding:5px 7px;background:#ffffffaf}
+.panel-head h2{margin:0;font-size:20px;letter-spacing:-.04em}
+.github .panel-head{background:var(--pink)}.profile .panel-head{background:var(--butter)}
+.study:nth-of-type(odd) .panel-head{background:var(--lilac)}.study:nth-of-type(even) .panel-head{background:var(--mint)}
+.pad{padding:15px 18px 19px}
+label{display:block;margin:8px 0 5px;font-weight:740;font-size:13px}
+input,select{width:100%;min-width:0;padding:9px 11px;background:#f9fcf9}
+.picker{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.note{color:var(--muted);font-size:13px;margin:8px 0 0}
+details{background:#fffaf0;border-top:1px solid #f1e8d4;padding:10px 18px 12px}
+summary{cursor:pointer;font-weight:740}
+details ol{font-size:13px;margin:8px 0;padding-left:20px}
+.box{padding:10px 13px;margin:10px 0;border-radius:12px;background:#eff8f1}
+.box p{margin:3px 0 0}
+.activity{background:#fff;padding:10px 16px;border:1px solid var(--line);border-radius:13px;display:flex;align-items:baseline;gap:10px}
+#status{margin:0;overflow-wrap:anywhere}
+.filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+.history-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:13px 0 0;padding:0;list-style:none}
+.history-list li{overflow-wrap:anywhere;border-radius:12px;padding:11px 12px;border:1px solid #dce7dd;background:#f6fbf5}
+.history-list li:nth-child(3n+2){background:#fff9e6}.history-list li:nth-child(3n){background:#f4f3ff}
+.history-list p{margin:3px 0;color:var(--muted);font-size:12px}
+.history-list a{display:inline-block;margin-right:8px;font-size:13px}
+@media(max-width:720px){.columns,.filters{grid-template-columns:1fr}.hero{grid-template-columns:minmax(0,1fr) auto}.sticker{min-height:120px}.sticker::before{width:100px;height:105px}.sticker .gil-art{width:89px;height:89px}.sticker::after{right:0;top:0;font-size:22px}}
+@media(max-width:430px){.hero{grid-template-columns:1fr}.sticker{justify-self:end;margin-top:-10px}.sheet{width:calc(100% - 22px);padding:13px 0}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.topbar .actions{margin:0}.mark{background:var(--mint);border-color:#b9d9c5}
+#setupPanel{padding:clamp(16px,3vw,27px);background:#fffdf8;border:1px solid var(--line);border-radius:21px}
+#setupPanel h2{margin:0;font-size:26px;letter-spacing:-.045em}
+#setupIntro{max-width:60ch}.setup-head{display:flex;justify-content:space-between;align-items:start;gap:12px;margin-bottom:16px}
+#archiveTools{display:grid;gap:22px}
+#profileDialog{width:min(960px,calc(100% - 24px));max-height:calc(100% - 24px);padding:0;
+  border:0;border-radius:22px;background:#fbfdf7;color:var(--ink);overflow:auto}
+#profileDialog::backdrop{background:#183a2e60}
+#gilHelp{position:fixed;z-index:9;right:16px;top:68px;width:min(372px,calc(100vw - 32px));max-height:calc(100vh - 84px);
+  overflow:auto;background:#fffdf8;border:1px solid #c2e0ce;box-shadow:0 15px 42px #1b463139;border-radius:20px}
+.gil-head{display:flex;justify-content:space-between;align-items:center;padding:8px 15px;background:var(--mint)}
+.gil-head .gil-art{width:41px;height:41px}.gil-head .mark{border:0}.gil-head b{margin-right:auto;margin-left:7px}
+.gil-body{padding:13px 15px}.gil-bubble{padding:10px 12px;background:var(--lilac);border-radius:12px;margin:0 0 8px}
+.gil-bubble[data-user]{background:var(--mint);margin-left:24px}.gil-body button,.topbar button{min-height:36px;font-size:13px}
+#gilLog{max-height:210px;overflow:auto}#gilAsk{display:flex;gap:7px;margin-top:12px}
+#gilToast{position:fixed;right:16px;top:16px;width:min(350px,calc(100vw - 32px));z-index:8;
+  padding:12px;border:1px solid #e8bfd6;border-radius:16px;background:#fff7f9;box-shadow:0 12px 34px #1a392a30}
+#gilToast:not([hidden]){display:grid;grid-template-columns:1fr auto;gap:5px}
+#toastText{margin:0;font-size:13px}#toastHelp{justify-self:start;min-height:32px;font-size:12px}
+.footer-guide{background:var(--lilac);border-radius:15px}
+
+#tourDialog{width:min(760px,calc(100% - 28px));max-height:calc(100% - 28px);padding:0;border:1px solid #c0ddcc;
+  border-radius:24px;background:var(--cream,#fffdf7);color:var(--ink);box-shadow:0 22px 60px #172e2640;overflow:auto}
+#tourDialog::backdrop{background:#183a2e70}
+.tour-head{display:flex;gap:12px;justify-content:space-between;align-items:start;background:var(--mint);padding:14px 19px}
+.tour-head h2{margin:4px 0 0;font-size:24px;letter-spacing:-.045em}
+.tour-body{padding:14px 19px 17px}
+ .tour-intro{display:flex;align-items:center;gap:9px;margin:0 0 10px}.tour-intro p{margin:0;line-height:1.35}
+#tourMascot .gil-art{width:49px;height:49px}
+.guide-player{overflow:hidden;border-radius:15px;background:#e4f2ea;border:1px solid #bed9c8}
+.player-stage{position:relative;aspect-ratio:16/9;max-height:50vh;display:grid;place-items:center;background:
+  radial-gradient(ellipse at 70% 25%,#f5f1b8 0,transparent 56%),#d6eddf}
+.player-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#playerCover{z-index:1;box-shadow:0 8px 24px #21483935}
+.guide-controls{display:grid;grid-template-columns:auto minmax(50px,1fr) auto auto;gap:8px;align-items:center;padding:7px 10px}
+.guide-controls button,.guide-chapters button{min-height:34px;padding:4px 8px;font-size:12px}
+.guide-controls input{padding:0;accent-color:var(--mint-strong)}.guide-controls span{font-size:12px;font-variant-numeric:tabular-nums}
+.guide-chapters [aria-pressed="true"]{background:var(--lilac);border-color:#bdb7ea}
+.guide-tip{background:var(--butter);padding:8px 10px;border-radius:10px;color:#493c11}
+#connectionFields:has(>section[hidden]){grid-template-columns:1fr}
+.footer-guide>.archive-note{padding:13px 18px;margin:0}
+#gilToast[data-info]{background:#f2fbf5;border-color:#bad9c6}
+.tour-actions a{align-self:center}
+.tour-actions{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
+.tour-body details{background:#fffdf7;border:0;border-radius:12px;padding:7px 0 0}
+#tourHandoff{border:1px solid #cce3d4;background:#e4f6ed;margin:0 0 13px}
+</style>
+</head>
+<body>
+<section class="ticket" id="mini" aria-labelledby="todayTitle" hidden>
+  <div class="ticket-head"><span class="brand-lockup"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="16" fill="#1e7853"/><path d="M13 15h15l7 7v12h-22z" fill="#fdf7d0"/><path d="M28 15v7h7z" fill="#f4aacd"/><path d="m18 26 4 4 7-8" fill="none" stroke="#1e7853" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.4" fill="#c7c4fb"/></svg><span>LeetCode Pusher</span></span><span id="todayTitle" class="serial">Today</span></div>
+  <div class="ticket-body">
+    <div class="gil-row">
+      <div><div id="todayCount" class="ticket-number" role="status" aria-live="polite">…</div>
+      <p id="todayLabel" class="ticket-label">Checking your archive…</p></div>
+      <span class="mascot"><svg class="gil-art" viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="107" rx="32" ry="5.5" fill="#29815a" opacity=".15"/><path d="M60 34c-2-13 6-23 18-26-2 12-8 19-18 26Z" fill="#398961"/><path d="M61 33c-5-11-13-15-23-13 4 10 12 14 23 13Z" fill="#82c7a0"/><path d="M28 78c-9-2-14-7-15-14 8-3 14 3 18 8m60 0c4-5 11-11 18-8-1 7-7 12-15 14" fill="#a6dec1" stroke="#24744e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 76c0-26 14-43 33-43s33 17 33 43c0 17-11 24-33 24s-33-7-33-24Z" fill="#b5e7ca" stroke="#24744e" stroke-width="2.2"/><path d="M35 72c4-11 9-17 16-22" fill="none" stroke="#f5fff4" stroke-width="4" stroke-linecap="round"/><ellipse cx="43" cy="78" rx="6" ry="3.5" fill="#f3a9c7"/><ellipse cx="77" cy="78" rx="6" ry="3.5" fill="#f3a9c7"/><ellipse cx="49" cy="70" rx="2.7" ry="4" fill="#193d2d"/><ellipse cx="71" cy="70" rx="2.7" ry="4" fill="#193d2d"/><path d="M56 77q4 6 8 0" fill="none" stroke="#193d2d" stroke-width="2" stroke-linecap="round"/><path d="M102 36v12m-6-6h12M20 38v8m-4-4h8" stroke="#886ab7" stroke-width="2" stroke-linecap="round"/></svg><span>Gil</span></span>
+    </div>
+    <button id="openSettings">Open extension ↗</button>
+  </div>
+</section>
+<div id="orbits" class="orbits" aria-hidden="true" hidden><div class="orbit one"><i></i></div>
+<div class="orbit two"><i></i></div><div class="orbit three"><i></i></div></div>
+<main id="sheet" class="sheet" hidden>
+  <nav class="topbar" aria-label="Dashboard controls">
+    <span class="serial" id="syncState">Checking setup…</span>
+    <div class="actions"><button id="askGil" class="mark" aria-expanded="false">✦ Ask Gil</button>
+    <button id="openProfile" type="button" aria-haspopup="dialog" hidden><span aria-hidden="true">◉</span> <span id="accountName">Profile</span></button></div>
+  </nav>
+  <section class="activity" aria-label="Latest extension activity"><b class="kicker">Latest activity</b><p id="status" role="status">Ready.</p></section>
+  <header class="hero">
+    <div>
+      <div class="brand-lockup"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="16" fill="#1e7853"/><path d="M13 15h15l7 7v12h-22z" fill="#fdf7d0"/><path d="M28 15v7h7z" fill="#f4aacd"/><path d="m18 26 4 4 7-8" fill="none" stroke="#1e7853" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.4" fill="#c7c4fb"/></svg><span>LeetCode Pusher</span></div>
+      <div class="kicker">Your practice desk</div>
+      <h1>A little better,<br>every solve.</h1>
+      <p>Save your code, keep the reasoning, and see your progress grow.</p>
+    </div>
+    <div class="sticker" aria-hidden="true"><svg class="gil-art" viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="107" rx="32" ry="5.5" fill="#29815a" opacity=".15"/><path d="M60 34c-2-13 6-23 18-26-2 12-8 19-18 26Z" fill="#398961"/><path d="M61 33c-5-11-13-15-23-13 4 10 12 14 23 13Z" fill="#82c7a0"/><path d="M28 78c-9-2-14-7-15-14 8-3 14 3 18 8m60 0c4-5 11-11 18-8-1 7-7 12-15 14" fill="#a6dec1" stroke="#24744e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 76c0-26 14-43 33-43s33 17 33 43c0 17-11 24-33 24s-33-7-33-24Z" fill="#b5e7ca" stroke="#24744e" stroke-width="2.2"/><path d="M35 72c4-11 9-17 16-22" fill="none" stroke="#f5fff4" stroke-width="4" stroke-linecap="round"/><ellipse cx="43" cy="78" rx="6" ry="3.5" fill="#f3a9c7"/><ellipse cx="77" cy="78" rx="6" ry="3.5" fill="#f3a9c7"/><ellipse cx="49" cy="70" rx="2.7" ry="4" fill="#193d2d"/><ellipse cx="71" cy="70" rx="2.7" ry="4" fill="#193d2d"/><path d="M56 77q4 6 8 0" fill="none" stroke="#193d2d" stroke-width="2" stroke-linecap="round"/><path d="M102 36v12m-6-6h12M20 38v8m-4-4h8" stroke="#886ab7" stroke-width="2" stroke-linecap="round"/></svg><span class="sticker-label">Meet Gil</span></div>
+  </header>
+
+  <dialog id="profileDialog" aria-label="Linked accounts"></dialog>
+  <dialog id="tourDialog" aria-labelledby="tourTitle">
+    <div class="tour-head"><div><span class="serial">First-time setup</span><h2 id="tourTitle">Set up GitHub with Gil</h2></div>
+      <button id="tourClose" type="button" aria-label="Close video">×</button></div>
+    <div class="tour-body">
+      <div class="tour-intro"><span id="tourMascot" aria-hidden="true"></span>
+        <p><strong>Gil:</strong> Watch how to create a repository and give Pusher permission to save your solutions. Then we’ll connect your accounts right here.</p>
+      </div>
+      <div class="guide-player">
+        <div id="playerStage" class="player-stage" aria-label="GitHub setup video player">
+          <video id="githubTourVideo" playsinline preload="none" disablepictureinpicture aria-label="Recording of the GitHub setup screens"></video>
+          <button id="playerCover" class="primary" type="button">▶ Play GitHub guide</button>
+        </div>
+        <div class="guide-controls">
+          <button id="playerToggle" type="button" aria-label="Play video">▶ Play</button>
+          <input type="range" id="playerSeek" min="0" max="1" step="0.1" value="0" aria-label="Video position" disabled>
+          <span id="playerTime" aria-hidden="true">0:00</span>
+          <button id="playerMute" type="button" aria-label="Mute video" aria-pressed="false">Sound on</button>
+        </div>
+      </div>
+      <div class="actions guide-chapters" aria-label="Video chapters">
+        <button id="chapterRepo" type="button" aria-pressed="true">1 · Create a repo</button>
+        <button id="chapterToken" type="button" aria-pressed="false">2 · Create a token</button>
+        <button id="chapterWrite" type="button">Jump to Contents</button>
+      </div>
+      <p id="playerMessage" class="note" role="status">Real GitHub recordings by SayScreen. The video only loads when you press Play.</p>
+      <p class="note guide-tip"><strong>Important:</strong> The token demo uses Read-only. For this extension, select <strong>Contents → Read and write</strong>.</p>
+      <div class="tour-actions">
+        <button id="tourEnter" class="primary" type="button">Continue to GitHub setup</button>
+        <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">Open GitHub token settings ↗</a>
+      </div>
+      <details><summary>Read the steps instead</summary>
+        <ol>
+          <li>Create your GitHub repository and turn on <strong>Add a README file</strong>.</li>
+          <li>On GitHub, open Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.</li>
+          <li>For Resource owner, select the account that owns the repository. Set an expiration. Choose <strong>Only select repositories</strong> and select your destination repository.</li>
+          <li>Under Permissions, click <strong>Add permissions → Contents → Read and write</strong>.</li>
+          <li>Generate and copy the token. Keep it private. In LeetCode Pusher, enter <strong>owner/repo</strong>, paste the token into the GitHub token field, then select <strong>Verify &amp; save GitHub</strong>.</li>
+        </ol>
+      </details>
+    </div>
+  </dialog>
+  <div id="setupHome">
+  <section id="setupPanel" aria-labelledby="setupTitle" hidden>
+    <div class="setup-head"><div><span class="serial" id="setupStep">Step 1 of 2</span>
+      <h2 id="setupTitle">Let’s get you connected</h2>
+      <p class="note" id="setupIntro">I’m Gil. First connect GitHub, then link the LeetCode account you’re signed into. Nothing syncs before both are ready.</p></div>
+      <button id="closeProfile" type="button" hidden>Done</button></div>
+  <div class="columns" id="connectionFields">
+    <section id="githubStep" class="panel github" aria-labelledby="github-title">
+      <div class="panel-head"><b>01</b><h2 id="github-title">GitHub connection</h2></div>
+      <div class="pad">
+        <p id="tourHandoff" role="status" class="box" hidden><strong>Gil:</strong> Now enter your GitHub repository and paste the token here. Then select <strong>Verify &amp; save GitHub</strong>.</p>
+        <button id="watchGitHubTour" class="alt" type="button">▶ Watch Gil’s GitHub guide</button>
+        <label for="repo">Repository name</label>
+        <input id="repo" placeholder="owner/repo" spellcheck="false" autocomplete="off">
+        <label for="githubToken">Fine-grained GitHub token</label>
+        <input id="githubToken" type="password" autocomplete="off">
+        <div class="actions">
+          <button id="save" class="primary">Verify &amp; save GitHub</button>
+
+        </div>
+        <p class="note" id="githubStatus" role="status">Use a token restricted to this repository.</p>
+      </div>
+      <details id="token-guide">
+        <summary>How to create and add a token</summary>
+        <ol>
+          <li>Create your GitHub repository and initialize it with a README.</li>
+          <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">New fine-grained token</a>. Choose the account that owns the repo and set an expiration.</li>
+          <li>Under Repository access, choose <strong>Only select repositories</strong> and select that repo.</li>
+          <li>Under Repository permissions, set <strong>Contents → Read and write</strong>. Generate, paste it in the field above, then <strong>Verify &amp; save GitHub</strong>.</li>
+        </ol>
+        <p class="note">Keep it out of source code and GitHub commits. <a href="https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens" target="_blank" rel="noopener noreferrer">Official GitHub instructions ↗</a></p>
+      </details>
+    </section>
+
+    <section class="panel profile" id="leetcodeStep" aria-labelledby="profile-title">
+      <div class="panel-head"><b>02</b><h2 id="profile-title">LeetCode profile</h2></div>
+      <div class="pad">
+        <label for="profileUrl">Public profile URL</label>
+        <div class="picker">
+          <input id="profileUrl" type="url" placeholder="https://leetcode.com/u/username/" autocomplete="off" spellcheck="false">
+          <button id="checkProfile">Check profile</button>
+        </div>
+        <div class="box" id="profilePreview" hidden>
+          <a id="profileLink" target="_blank" rel="noopener noreferrer"></a>
+          <p id="profileCounts"></p>
+        </div>
+        <div class="actions">
+          <button id="confirmProfile" disabled>Use this profile</button>
+          <button id="publishProfile" class="primary" disabled>Publish stats to main README</button>
+        </div>
+        <p id="profileStatus" class="note" role="status">Keep a signed-in leetcode.com tab open. I’ll check that it matches this URL.</p>
+        <p id="githubLinkedNote" class="note" hidden>GitHub is verified. <button id="editStepGitHub" type="button">Edit GitHub</button></p>
+      </div>
+    </section>
+  </div></section></div>
+
+  <div id="archiveTools" hidden>
+  <section class="panel study" aria-labelledby="sync-title">
+    <div class="panel-head"><b>01</b><h2 id="sync-title">Sync controls</h2></div>
+    <div class="pad actions"><button id="github">Test GitHub</button><button id="retry">Retry failed push</button>
+      <button id="tourAgain">Replay Gil’s guide</button></div>
+  </section>
+
+  <section class="panel study" aria-labelledby="history-title">
+    <div class="panel-head"><b>03</b><h2 id="history-title">Full solution history</h2></div>
+    <div class="pad">
+      <div class="filters" role="search" aria-label="Search your solution history">
+        <div><label for="historyQuery">Problem or date</label><input id="historyQuery" type="search" placeholder="Try substring or 2026-12"></div>
+        <div><label for="historyDifficulty">Difficulty</label><select id="historyDifficulty"><option value="">All difficulties</option><option>Easy</option><option>Medium</option><option>Hard</option><option>Not recorded</option></select></div>
+        <div><label for="historyLanguage">Language</label><select id="historyLanguage"><option value="">All languages</option></select></div>
+      </div>
+      <div class="actions"><button id="loadHistory" class="primary">Refresh history</button></div>
+      <p id="historyStatus" class="note" role="status">Opening the solution archive…</p>
+      <ul id="historyList" class="history-list"></ul>
+    </div>
+  </section>
+
+  <section class="panel study" aria-labelledby="study-title">
+    <div class="panel-head"><b>04</b><h2 id="study-title">README studio</h2></div>
+    <div class="pad">
+      <label for="problem">Saved problem</label>
+      <div class="picker">
+        <select id="problem"><option value="">Choose a problem</option></select>
+        <button id="list" class="alt">Load problems</button>
+      </div>
+      <div class="actions">
+        <button id="notes" class="primary">Generate next AI note</button>
+        <button id="preview">Preview changes</button>
+        <button id="repair">Sync README</button>
+        <button id="gemini">Test Gemini</button>
+      </div>
+      <details><summary>Optional: enable Gemini on a private copy</summary>
+        <p class="note">Copy <code>.env.example</code> to <code>.env</code> next to <code>manifest.json</code>, set <code>GEMINI_API_KEY</code>, and reload this extension. Missing key? GitHub sync still works. Enabling Gemini sends solution code and problem context to Google for analysis. Never publish or share a folder that includes your <code>.env</code>.</p>
+      </details>
+    </div>
+  </section>
+
+  </div>
+  <footer class="footer-guide" aria-label="Setup and sync tips">
+    <p class="archive-note"><strong>Want to archive a problem you solved before installing?</strong> Open it on LeetCode and submit your solution again. It will sync if the submission is Accepted and you’re signed in to your linked account. Older submissions aren’t imported automatically.</p>
+    <details id="footerGuide"><summary>Sync errors: what to do</summary>
+      <p class="note"><strong>GitHub 401 or repo not found:</strong> Check owner/repo, token expiry, and whether the token includes that repo.</p>
+      <p class="note"><strong>GitHub 403:</strong> Confirm the right resource owner and repository, then set <strong>Contents → Read and write</strong>. For an organization, check token approval. If the permission test passes but pushing fails, check branch rules.</p>
+      <p class="note"><strong>GitHub rate limit:</strong> Wait before retrying.</p>
+      <p class="note"><strong>Wrong or unverified LeetCode account:</strong> Sign in to the linked account, refresh the tab, then submit again. If Gil still can’t verify the submission, nothing is pushed.</p>
+      <p class="note"><strong>Nothing after Accepted?</strong> Verify both accounts in this extension, refresh the LeetCode tab, then resubmit. If a verified push failed, use Retry failed push.</p>
+    </details>
+  </footer>
+  <aside id="gilToast" aria-label="Gil sync notification" hidden><strong>✦ Gil</strong>
+    <button id="toastClose" aria-label="Dismiss sync notification">×</button><p id="toastText" role="alert"></p>
+    <button id="toastHelp">How do I fix this?</button>
+  </aside>
+  <aside id="gilHelp" aria-label="Ask Gil" hidden>
+    <div class="gil-head"><span id="helpMascot" aria-hidden="true"></span><b>Ask Gil</b><button id="closeGil" aria-label="Close Ask Gil">×</button></div>
+    <div class="gil-body"><div id="gilLog" role="log" aria-live="polite"></div>
+      <div class="actions"><button id="gilTour">Watch GitHub guide</button><button id="gil403">Fix a 403</button>
+        <button id="gilAccount">Account mismatch</button></div>
+      <form id="gilAsk"><input id="gilQuestion" maxlength="180" autocomplete="off" aria-label="Ask a setup or sync question" placeholder="Ask about setup or sync"><button>Ask</button></form>
+      <p class="note">Built-in help. Don’t enter tokens or passwords.</p>
+    </div>
+  </aside>
+</main>
+<script src="popup.js"></script>
+</body>
+</html>
