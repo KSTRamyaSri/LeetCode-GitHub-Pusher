@@ -647,22 +647,32 @@ function auditText(job) {
   return (job.done ? "README check finished: " : "Checking READMEs: ") + summary +
     (job.done && job.skipped ? ". " + job.issues.join(" · ") : ".");
 }
+async function storeAudit(job, phase, extra = {}) {
+  const {slugs,...publicJob} = job;
+  const progress = {...publicJob,phase,message:auditText(job),...extra};
+  await chrome.storage.local.set({readmeProgress:progress,...(!job.done ? {readmeJob:job} : {})});
+  return progress;
+}
 async function startAudit() {
   const s = await settings();
   const {repo,profile} = await requireReady(s);
   const {readmeJob:old} = await chrome.storage.local.get("readmeJob");
-  if (old && equalName(old.repo,repo) && equalName(old.username,profile.username)) {
-    if (old.error) await chrome.storage.local.set({readmeJob:{...old,error:""}});
-    await createAlarm(README_ALARM,{delayInMinutes:1});
-    return {message:auditText({...old,error:""}),running:true};
+  if (!old?.done && equalName(old?.repo,repo) && equalName(old?.username,profile.username)) {
+    if (old.error) {
+      const job = {...old,error:""};
+      const progress = await storeAudit(job,"queued");
+      await createAlarm(README_ALARM,{delayInMinutes:1});
+      return {message:progress.message,running:true,runNow:true};
+    }
+    if (!(await chrome.alarms?.get(README_ALARM))) await createAlarm(README_ALARM,{delayInMinutes:1});
+    return {message:auditText(old),running:true};
   }
   const view = await GH.client(s).snapshot();
   const slugs = auditSlugs(view);
   const job = {repo,username:profile.username,slugs,total:slugs.length,cursor:0,updated:0,skipped:0,issues:[],done:!slugs.length};
-  const progress = {...job}; delete progress.slugs;
-  await chrome.storage.local.set({readmeProgress:progress,...(slugs.length ? {readmeJob:job} : {})});
+  const progress = await storeAudit(job,job.done ? "done" : "queued");
   if (slugs.length) await createAlarm(README_ALARM,{delayInMinutes:1});
-  return {message:auditText(job),running:!job.done};
+  return {message:progress.message,running:!job.done,runNow:!job.done};
 }
 async function runAudit() {
   const s = await settings();
@@ -670,12 +680,16 @@ async function runAudit() {
   const {readmeJob:job} = await chrome.storage.local.get("readmeJob");
   if (!job || job.error || !state.ready || !equalName(job.repo,state.repo) ||
       !equalName(job.username,state.profile.username)) return;
+  // Arm a recovery wake independently of this event before making network requests.
+  await createAlarm(README_ALARM,{delayInMinutes:1});
+  await storeAudit(job,"checking",{seen:job.cursor});
   // Re-read the latest head on conflicts. Only change managed README sections.
   try {
     if (job.cursor < job.total) {
       const git = GH.client(s);
       for (let attempt=0;attempt<3;attempt++) {
         const batch = {...job,issues:[...job.issues]};
+        if (attempt) await storeAudit(job,"checking",{seen:job.cursor});
         const view = await git.snapshot();
         const changes = new Map();
         const root = await view.read("README.md");
@@ -702,8 +716,12 @@ async function runAudit() {
             if (batch.issues.length < 4) batch.issues.push(slug + ": " + String(e.message || "Cannot read safely").slice(0,155));
           }
           batch.cursor++;
+          // Show live inspection count; only checkpoint the cursor after committing.
+          const {slugs,...committed} = job;
+          await chrome.storage.local.set({readmeProgress:{...committed,phase:"checking",seen:batch.cursor}});
         }
         try {
+          if (changes.size) await storeAudit(job,"saving",{seen:batch.cursor});
           await view.commit(changes,"Check and update problem READMEs");
           Object.assign(job,batch,{updated:job.updated+changes.size});
           break;
@@ -714,13 +732,13 @@ async function runAudit() {
     }
     job.done = job.cursor >= job.total;
   } catch (e) { job.error = syncMessage(e).message; }
-  const progress = {...job}; delete progress.slugs;
-  await chrome.storage.local.set({readmeProgress:progress,...(!job.done ? {readmeJob:job} : {})});
+  await storeAudit(job,job.done ? "done" : job.error ? "paused" : "queued");
   if (job.done) {
     await chrome.storage.local.remove("readmeJob");
     await recordActivity(auditText(job),job.skipped ? "README_CHECK" : "");
   }
-  else if (!job.error) await createAlarm(README_ALARM,{delayInMinutes:1});
+  if (job.error) await recordActivity(auditText(job),"README_CHECK");
+  if (job.done || job.error) await chrome.alarms?.clear?.(README_ALARM);
 }
 
 async function sync(d) {
@@ -840,7 +858,7 @@ chrome.runtime.onMessage.addListener((m,sender,respond) => {
       const stats = state.ready && equalName(sample?.repo,state.repo) && equalName(sample?.username,state.profile.username)
         ? sample : state.profile;
       const audit = equalName(readmeProgress?.repo,state.repo) && equalName(readmeProgress?.username,state.profile?.username)
-        ? auditText(readmeProgress) : "";
+        ? readmeProgress : null;
       return {...state,stats,audit,configuredRepo:s.repo || s.githubRepo || "",
         tokenSaved:Boolean(s.githubToken),activity:gilActivity || null};
     }
@@ -873,7 +891,7 @@ chrome.runtime.onMessage.addListener((m,sender,respond) => {
         throw e;
       }
       await chrome.storage.local.set({githubVerifiedRepo:repo});
-      return {message:"GitHub read and token write permissions verified. Branch rules are checked on push."};
+      return {message:"Success.. GitHub read and token write permissions verified. Branch rules are checked on push."};
     });
     if (m.type === "TEST_GEMINI") {
       const key = await loadGeminiKey();
@@ -901,7 +919,10 @@ chrome.runtime.onMessage.addListener((m,sender,respond) => {
     throw new Error("Unsupported action.");
   })().then(async r => {
     if (["PUSH_ACCEPTED","RETRY","CONNECT_GITHUB","TEST_GITHUB"].includes(m.type)) await recordActivity(r.message);
-    respond({ok:true,...r});
+    const {runNow,...result} = r;
+    // Start immediately after the UI receives its acknowledgment. The alarm is a fallback.
+    if (runNow && m.type === "CHECK_ALL_READMES") void schedule(runAudit).catch(() => {});
+    respond({ok:true,...result});
   },async e => {
     const failure = syncMessage(e);
     if (["PUSH_ACCEPTED","RETRY","CONNECT_GITHUB","TEST_GITHUB"].includes(m.type)) {

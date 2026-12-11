@@ -154,6 +154,13 @@ details ol{font-size:13px;margin:8px 0;padding-left:20px}
 .contact-form{max-width:650px}
 .contact-form textarea{resize:vertical;min-height:100px;width:100%;font:inherit;color:var(--ink);background:#f9fcf9;border:1px solid var(--line);border-radius:12px;padding:9px 11px}
 @media(max-width:580px){.stats-desk{grid-template-columns:1fr}.activity{display:block}}
+#readmeFeedback{display:grid;gap:9px;margin-top:13px;padding:12px 14px;border:1px solid #d9e5dd;border-radius:14px;background:#f5fbf6}
+.audit-track{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:#245740;font-size:13px;font-weight:750}
+.audit-spinner{width:18px;height:18px;border:2px solid #a9cdb8;border-top-color:#156747;border-right-color:#156747;border-radius:50%;animation:readme-spin .8s linear infinite}
+@keyframes readme-spin{to{transform:rotate(360deg)}}
+#readmeBar{width:100%;height:12px;accent-color:#187650}
+#readmeProgress{margin:0}
+@media(prefers-reduced-motion:reduce){.audit-spinner{animation:none}}
 </style>
 </head>
 <body>
@@ -306,9 +313,13 @@ details ol{font-size:13px;margin:8px 0;padding-left:20px}
 
   <section class="panel study" aria-labelledby="study-title">
     <div class="panel-head"><b>02</b><h2 id="study-title">README maintenance</h2></div>
-    <div class="pad"><button id="checkReadmes" class="primary" type="button">Check any README updates</button>
+    <div class="pad"><button id="checkReadmes" class="primary" type="button" aria-controls="readmeFeedback">Check any README updates</button>
       <p class="note">Checks every archived problem. Updates missing or outdated generated sections without changing your solution code, custom README text, or existing Gemini notes.</p>
-      <p class="note" id="readmeProgress" role="status"></p>
+      <div id="readmeFeedback" hidden>
+        <div class="audit-track"><span class="audit-spinner" id="readmeSpinner" aria-hidden="true" hidden></span><span id="readmePhase"></span></div>
+        <progress id="readmeBar" aria-label="Problems inspected" max="1" hidden></progress>
+        <p class="note" id="readmeProgress" role="status" aria-live="polite" aria-atomic="true"></p>
+      </div>
     </div>
   </section>
 

@@ -6,6 +6,8 @@ let preview = null;
 let saved = null;
 let setup = null;
 let busy = false;
+let readmeStarting = false;
+let currentAudit = null;
 let activeIssue = "";
 let lastActivity = null;
 let toastTimer;
@@ -50,6 +52,7 @@ async function run(fn, report = message) {
     busy = false;
     controls.forEach(control => control.disabled = false);
     profileButtons();
+    renderAudit();
   }
 }
 async function send(type, extra = {}) {
@@ -126,8 +129,51 @@ $("github").onclick = () => run(async () => {
 });
 $("gemini").onclick = () => run(async () => (await send("TEST_GEMINI")).message);
 $("retry").onclick = () => run(async () => (await send("RETRY")).message);
-$("checkReadmes").onclick = () => run(async () =>
-  (await send("CHECK_ALL_READMES")).message, text => { $("readmeProgress").textContent = text; });
+function renderAudit() {
+  const job = currentAudit;
+  const active = readmeStarting || Boolean(job && !job.done && !job.error);
+  const button = $("checkReadmes");
+  button.disabled = active || busy;
+  button.textContent = active ? "Checking READMEs…" : job?.error && job?.total ? "Resume README check" : "Check any README updates";
+  $("readmeFeedback").hidden = !job;
+  $("readmeSpinner").hidden = !active;
+  $("readmePhase").textContent = {
+    starting:"Getting the problem list",queued:"Waiting for the next batch",checking:"Checking problem READMEs",
+    saving:"Saving README changes to GitHub",done:"README check complete",paused:"README check paused"
+  }[job?.phase] || (job?.error ? "README check paused" : job?.done ? "README check complete" : "Checking problem READMEs");
+  const bar = $("readmeBar");
+  const hasTotal = Number.isSafeInteger(job?.total) && job.total > 0;
+  const seen = hasTotal ? Math.min(job.total,Math.max(0,job?.seen ?? job.cursor ?? 0)) : 0;
+  bar.hidden = !hasTotal && !active;
+  if (hasTotal) { bar.max = job.total; bar.value = seen; }
+  else { bar.max = 1; bar.removeAttribute("value"); }
+  $("readmeProgress").textContent = job?.error ?
+    job.error + (hasTotal ? " Select Resume README check to continue." : "") :
+    hasTotal ? seen + " / " + job.total + " checked · " + job.updated + " updated · " + job.skipped + " need attention" +
+      (job.done && job.issues?.length ? ". " + job.issues.join(" · ") : ".") :
+      job?.done ? "No archived problem folders found." : "Finding archived problem folders on GitHub…";
+}
+$("checkReadmes").onclick = async () => {
+  if (readmeStarting || busy || (currentAudit && !currentAudit.done && !currentAudit.error)) return;
+  readmeStarting = true;
+  const prior = currentAudit;
+  if (!prior?.error || !prior.total) currentAudit = {phase:"starting"};
+  else currentAudit = {...prior,error:"",phase:"starting"};
+  renderAudit();
+  try {
+    await send("CHECK_ALL_READMES");
+    // Storage events drive live progress; a fresh view also recovers completed or queued state.
+    const before = currentAudit;
+    const r = await send("SETUP_STATE");
+    if (currentAudit === before && r.audit) currentAudit = r.audit;
+  } catch (e) {
+    if (currentAudit?.phase === "starting") currentAudit = {...(prior?.error ? prior : {}),phase:"paused",error:e.message};
+    showIssue(e.message,e.code || "GENERAL");
+  } finally {
+    readmeStarting = false;
+    renderAudit();
+  }
+};
 
 function showStats(prefix, info) {
   const values = prefix === "lc"
@@ -227,7 +273,8 @@ async function refreshSetup() {
   const greetings = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   $("greeting").textContent = greetings + (saved ? ", @" + saved.username : "") + "!";
   showStats("lc",setup.stats);
-  $("readmeProgress").textContent = setup.audit || "";
+  currentAudit = setup.audit || null;
+  renderAudit();
   $("syncState").textContent = setup.ready ? "Auto-sync enabled" : "Auto-sync paused";
   $("setupStep").textContent = setup.ready ? "Linked accounts" : setup.repo && !editGitHub ? "Step 2 of 2" : "Step 1 of 2";
   $("setupTitle").textContent = setup.ready ? "Connection settings" : "Let’s get you connected";
@@ -536,10 +583,10 @@ async function initializeDashboard() {
     }
     if (changes.readmeProgress) {
       const job = changes.readmeProgress.newValue;
-      if (job?.repo === setup?.repo && job?.username?.toLowerCase() === saved?.username?.toLowerCase()) {
-        $("readmeProgress").textContent = job.error ? "README check paused: " + job.error + " Use the same button to resume." :
-          (job.done ? "Finished: " : "Checking: ") + job.cursor + "/" + job.total + " checked · " + job.updated +
-          " updated · " + job.skipped + " need attention" + (job.done && job.issues.length ? ". " + job.issues.join(" · ") : ".");
+      if (job?.repo?.toLowerCase() === setup?.repo?.toLowerCase() &&
+          job?.username?.toLowerCase() === saved?.username?.toLowerCase()) {
+        currentAudit = job;
+        renderAudit();
       }
     }
   });
