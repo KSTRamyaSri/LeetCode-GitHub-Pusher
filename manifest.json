@@ -1,13 +1,13 @@
 {
   "manifest_version": 3,
   "name": "LeetCode GitHub Pusher Fixed",
-  "version": "5.2.4",
+  "version": "5.2.5",
   "description": "Save accepted submissions and maintain approach notes.",
   "minimum_chrome_version": "111",
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'; media-src 'self' https://media.sayscreen.com;"
   },
-  "permissions": ["storage"],
+  "permissions": ["storage", "alarms"],
   "host_permissions": [
     "https://leetcode.com/*",
     "https://api.github.com/*",

@@ -79,7 +79,7 @@ function problemInfo(d) {
 async function gemini(key, prompt) {
   if (!key) throw new Error(GEMINI_SETUP);
   const r = await fetch(API, {
-    method:"POST", credentials:"omit", redirect:"error", signal:AbortSignal.timeout(19000),
+    method:"POST", credentials:"omit", cache:"no-store", redirect:"error", signal:AbortSignal.timeout(19000),
     headers:{"Content-Type":"application/json","x-goog-api-key":key},
     body:JSON.stringify({contents:[{role:"user",parts:[{text:prompt}]}],
       generationConfig:{responseMimeType:"application/json",maxOutputTokens:3200}})
@@ -264,29 +264,6 @@ function commitMessage(kind, p, ext, submissionId) {
   return title + "\n\n" + link + detail;
 }
 
-async function lookupProblem(slug) {
-  if (!validSlug(slug)) throw new Error("Select an existing problem.");
-  try {
-    const tabs = await chrome.tabs.query({url:"https://leetcode.com/*"});
-    const sameProblem = tabs.find(tab => tab.url && new URL(tab.url).pathname.split("/")[2] === slug);
-    const tab = sameProblem || tabs.find(tab => tab.active) || tabs[0];
-    if (!Number.isInteger(tab?.id)) return {slug};
-    let timeout;
-    try {
-      const info = await Promise.race([
-        chrome.tabs.sendMessage(tab.id, {type:"LOOKUP_LC_PROBLEM", slug}, {frameId:0}),
-        new Promise(resolve => { timeout = setTimeout(() => resolve(null), 5000); })
-      ]);
-      if (info?.slug === slug) return info;
-    } finally {
-      clearTimeout(timeout);
-    }
-  } catch {
-    // If no refreshed LeetCode tab is available, keep the existing metadata.
-  }
-  return {slug};
-}
-
 const PROFILE_QUERY = "query solvedProfile($username: String!) { matchedUser(username: $username) { username submitStatsGlobal { acSubmissionNum { difficulty count } } } }";
 const PROFILE_NAME = /^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,79}$/;
 const validCount = n => Number.isSafeInteger(n) && n >= 0 && n <= 10000000;
@@ -314,7 +291,7 @@ function publicProfileUrl(name) {
 async function queryPublicProfile(name) {
   try {
     const r = await fetch("https://leetcode.com/graphql/",{
-      method:"POST", credentials:"omit", redirect:"error",
+      method:"POST", credentials:"omit", cache:"no-store", redirect:"error",
       signal:AbortSignal.timeout(3200),
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify({operationName:"solvedProfile",query:PROFILE_QUERY,variables:{username:name}})
@@ -460,8 +437,9 @@ async function connectGitHub(inputRepo, inputToken) {
   const verified = await verifyGitHub(repo,token);
   await chrome.storage.local.set({repo:verified,githubToken:token,githubVerifiedRepo:verified});
   if (priorRepo && !equalName(priorRepo,verified)) {
-    await chrome.storage.local.remove(["pendingSync","lcPublishedProfile"]);
+    await chrome.storage.local.remove(["pendingSync","lcPublishedProfile","statsJob","readmeJob","statsFingerprint","readmeProgress"]);
   }
+  if ((await setupState()).ready) await queueStats(0);
   return {message:"GitHub read and token write permissions verified. No files or branches changed."};
 }
 
@@ -475,15 +453,51 @@ function syncMessage(error) {
   return {code,message:String(error?.message || "Something went wrong.").slice(0,400)};
 }
 
-async function lookupProfile(d,repo,{dry=false} = {}) {
-  const saved = await savedProfile("lcPublishedProfile");
+const STATS_ALARM = "pusher-stats";
+const STATS_RETRY = "pusher-stats-retry";
+const README_ALARM = "pusher-readme";
+const statsWait = [1, 1, 2, 5];
+const createAlarm = (name,info) => chrome.alarms?.create(name,info);
+async function armPeriodic() {
+  if (chrome.alarms && !(await chrome.alarms.get(STATS_ALARM))) {
+    await createAlarm(STATS_ALARM,{delayInMinutes:1,periodInMinutes:60});
+  }
+  const {readmeJob,statsJob} = await chrome.storage.local.get(["readmeJob","statsJob"]);
+  if (readmeJob && !readmeJob.error && chrome.alarms && !(await chrome.alarms.get(README_ALARM))) {
+    await createAlarm(README_ALARM,{delayInMinutes:1});
+  }
+  if (statsJob && chrome.alarms && !(await chrome.alarms.get(STATS_RETRY))) {
+    await createAlarm(STATS_RETRY,{delayInMinutes:1});
+  }
+}
+
+async function queueStats(baseline) {
+  const state = await setupState();
+  if (!state.ready) return;
+  const {statsJob} = await chrome.storage.local.get("statsJob");
+  const previous = equalName(statsJob?.repo,state.repo) && equalName(statsJob?.username,state.profile.username)
+    ? statsJob.baseline : 0;
+  await chrome.storage.local.set({statsJob:{repo:state.repo,username:state.profile.username,
+    baseline:Math.max(baseline || 0, previous || 0),attempt:0}});
+  await createAlarm(STATS_RETRY,{delayInMinutes:statsWait[0]});
+}
+
+async function lookupProfile(d,repo,checkBoth=false) {
   const confirmed = await confirmedProfile();
-  if (!saved || !equalName(saved.repo,repo) || !equalName(saved.username,confirmed?.username)) return null;
-  if (dry || Date.now() - (saved.checkedAt || 0) < 300000) return saved;
-  const profile = await fetchProfile(saved.username,d.tabId);
-  if (!profile) return saved;
-  await chrome.storage.local.set({lcPublishedProfile:{...profile,repo,checkedAt:Date.now()}});
-  return profile;
+  const published = await savedProfile("lcPublishedProfile");
+  if (!confirmed) return null;
+  const saved = equalName(published?.repo,repo) && equalName(published?.username,confirmed.username)
+    ? published : confirmed;
+
+  let profile = await fetchProfile(saved.username,d?.tabId);
+  // A LeetCode tab and the public profile endpoint can disagree briefly after Accepted.
+  if ((checkBoth || d?.tabId != null) && (!profile || profile.all <= saved.all)) {
+    const other = d?.tabId != null ? await queryPublicProfile(saved.username) : await queryProfileFromTab(saved.username);
+    if (validProfile(other,saved.username) && (!profile || other.all > profile.all)) {
+      profile = {...other,date:today()};
+    }
+  }
+  return profile && profile.all >= saved.all ? profile : saved;
 }
 
 async function checkProfile(url) {
@@ -511,12 +525,13 @@ async function confirmProfile(ticket) {
   const prior = await confirmedProfile();
   const saved = {...preview.profile,checkedAt:Date.now()};
   if (prior && !equalName(prior.username,saved.username)) {
-    await chrome.storage.local.remove(["pendingSync","lcPublishedProfile"]);
+    await chrome.storage.local.remove(["pendingSync","lcPublishedProfile","statsJob","readmeJob","statsFingerprint","readmeProgress"]);
   }
   await chrome.storage.local.set({lcConfirmedProfile:saved});
   await chrome.storage.session.remove("lcProfilePreview");
+  await queueStats(0);
   return {profile:saved,url:publicProfileUrl(saved.username),
-    message:"Confirmed @" + saved.username + ". Accepted submissions can now sync."};
+    message:"Confirmed @" + saved.username + ". Accepted submissions and README stats now sync automatically."};
 }
 
 async function prepareDashboard(view,problem,path,before,event,profile) {
@@ -541,63 +556,212 @@ async function prepareDashboard(view,problem,path,before,event,profile) {
   return changes;
 }
 
-async function publishProfile(expectedRepo) {
-  const {profile:saved} = await requireReady();
-  await assertAccount(saved.username);
-  const fresh = await fetchProfile(saved.username);
-  const profile = fresh || saved;
-  const s = await settings();
-  const repo = GH.normalizeRepo(s.repo || s.githubRepo);
-  if (!equalName(GH.normalizeRepo(expectedRepo),repo)) {
-    throw new Error("GitHub repository changed. Check Settings and confirm the destination again.");
-  }
-  const client = GH.client(s);
+function fingerprint(repo,p) {
+  return [repo.toLowerCase(),p.username.toLowerCase(),p.date,p.all,p.easy,p.medium,p.hard].join("|");
+}
+async function persistSnapshot(repo,profile) {
+  if (!profile) return;
+  const stamp = fingerprint(repo,profile);
+  const {statsFingerprint} = await chrome.storage.local.get("statsFingerprint");
+  if (statsFingerprint !== stamp) await chrome.storage.local.set({
+    lcPublishedProfile:{...profile,repo,checkedAt:Date.now()}, statsFingerprint:stamp
+  });
+}
+
+async function publishSnapshot(client,profile) {
   for (let attempt=0;attempt<3;attempt++) {
     const view = await client.snapshot();
     const old = await view.read("README.md");
+    const recorded = readRecords(old,"dashboard").profile;
+    // Never replace a newer snapshot of the same account with a stale API response.
+    if (validProfile(recorded,profile.username) && /^\d{4}-\d{2}-\d{2}$/.test(recorded.date) &&
+        (recorded.all > profile.all || (recorded.all === profile.all && recorded.date > profile.date))) profile = recorded;
     const changes = await prepareDashboard(view,null,"",old,null,profile);
     try {
-      const url = changes.size ? await view.commit(changes,"Update LeetCode profile stats") : null;
-      await chrome.storage.local.set({lcPublishedProfile:{...profile,repo,checkedAt:Date.now()}});
-      return {url,profile,message:(url ? "Main README updated" : "Main README already up to date") +
-        " for @" + profile.username + (fresh ? "." : " using the verified snapshot from " + profile.date + ".")};
+      await view.commit(changes,"Update LeetCode profile stats");
+      await persistSnapshot(view.repo,profile);
+      return profile;
     } catch (e) {
       if (!e.branchChanged || attempt === 2) throw e;
     }
   }
 }
 
-async function sync(d, repair = false, dry = false, refresh = false) {
+async function refreshAutomaticStats() {
+  const s = await settings();
+  const state = await setupState(s);
+  if (!state.ready) return;
+  const {statsJob:queued} = await chrome.storage.local.get("statsJob");
+  const job = equalName(queued?.repo,state.repo) && equalName(queued?.username,state.profile.username) ? queued : null;
+  try {
+    const profile = await lookupProfile(null,state.repo,Boolean(job));
+    const {statsFingerprint} = await chrome.storage.local.get("statsFingerprint");
+    if (profile && (job?.baseline === 0 || statsFingerprint !== fingerprint(state.repo,profile))) {
+      await publishSnapshot(GH.client(s),profile);
+    }
+    if (job && profile?.all > job.baseline) {
+      await chrome.storage.local.remove("statsJob");
+      return;
+    }
+  } finally {
+    const current = (await chrome.storage.local.get("statsJob")).statsJob;
+    if (job && current?.attempt === job.attempt) {
+      const attempt = job.attempt + 1;
+      if (attempt < statsWait.length) {
+        await chrome.storage.local.set({statsJob:{...job,attempt}});
+        await createAlarm(STATS_RETRY,{delayInMinutes:statsWait[attempt]});
+      } else await chrome.storage.local.remove("statsJob");
+    }
+  }
+}
+
+// Read public problem metadata only when the archive doesn't already know it.
+async function auditMetadata(slug) {
+  try {
+    const r = await fetch("https://leetcode.com/graphql/",{
+      method:"POST", credentials:"omit", cache:"no-store", redirect:"error",
+      signal:AbortSignal.timeout(2600),headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({operationName:"archiveProblem",
+        query:"query archiveProblem($slug: String!) { question(titleSlug: $slug) { titleSlug title difficulty } }",
+        variables:{slug}})
+    });
+    if (r.ok) {
+      const q = (await r.json()).data?.question;
+      if (q?.titleSlug === slug && ["Easy","Medium","Hard"].includes(q.difficulty)) {
+        return {title:line(q.title).slice(0,160),difficulty:q.difficulty};
+      }
+    }
+  } catch {}
+  return null;
+}
+function auditSlugs(view) {
+  return [...new Set([...view.entries].flatMap(([path,entry]) => {
+    const m = pathPattern.exec(path);
+    return m && entry.type === "blob" && ["100644","100755"].includes(entry.mode) ? [m[1]] : [];
+  }))].sort();
+}
+function auditText(job) {
+  const summary = job.cursor + "/" + job.total + " checked · " + job.updated + " updated · " + job.skipped + " need attention";
+  if (job.error) return "README check paused. " + job.error + " Select the same button to resume.";
+  if (!job.total) return "No archived problem folders found.";
+  return (job.done ? "README check finished: " : "Checking READMEs: ") + summary +
+    (job.done && job.skipped ? ". " + job.issues.join(" · ") : ".");
+}
+async function startAudit() {
+  const s = await settings();
+  const {repo,profile} = await requireReady(s);
+  const {readmeJob:old} = await chrome.storage.local.get("readmeJob");
+  if (old && equalName(old.repo,repo) && equalName(old.username,profile.username)) {
+    if (old.error) await chrome.storage.local.set({readmeJob:{...old,error:""}});
+    await createAlarm(README_ALARM,{delayInMinutes:1});
+    return {message:auditText({...old,error:""}),running:true};
+  }
+  const view = await GH.client(s).snapshot();
+  const slugs = auditSlugs(view);
+  const job = {repo,username:profile.username,slugs,total:slugs.length,cursor:0,updated:0,skipped:0,issues:[],done:!slugs.length};
+  const progress = {...job}; delete progress.slugs;
+  await chrome.storage.local.set({readmeProgress:progress,...(slugs.length ? {readmeJob:job} : {})});
+  if (slugs.length) await createAlarm(README_ALARM,{delayInMinutes:1});
+  return {message:auditText(job),running:!job.done};
+}
+async function runAudit() {
+  const s = await settings();
+  const state = await setupState(s);
+  const {readmeJob:job} = await chrome.storage.local.get("readmeJob");
+  if (!job || job.error || !state.ready || !equalName(job.repo,state.repo) ||
+      !equalName(job.username,state.profile.username)) return;
+  // Re-read the latest head on conflicts. Only change managed README sections.
+  try {
+    if (job.cursor < job.total) {
+      const git = GH.client(s);
+      for (let attempt=0;attempt<3;attempt++) {
+        const batch = {...job,issues:[...job.issues]};
+        const view = await git.snapshot();
+        const changes = new Map();
+        const root = await view.read("README.md");
+        const metadata = readRecords(root,"dashboard").problems || {};
+        const deadline = Date.now()+12000;
+        while (batch.cursor < job.total && batch.cursor < job.cursor+16) {
+          if (batch.cursor > job.cursor && Date.now() >= deadline) break;
+          const slug = job.slugs[batch.cursor];
+          const path = slug + "/README.md";
+          try {
+            const before = await view.read(path);
+            const item = Object.hasOwn(metadata,slug) ? metadata[slug] : {};
+            const known = readRecords(before,"problem");
+            const levels = ["Easy","Medium","Hard"];
+            let difficulty = [item?.difficulty,known.difficulty,hint(before,"Difficulty")].find(x=>levels.includes(x));
+            const fetched = difficulty ? null : await auditMetadata(slug);
+            difficulty ||= fetched?.difficulty;
+            const problem = {slug,title:fetched?.title || item?.title || humanTitle(slug),difficulty};
+            const after = await buildProblem(view,problem,before,"",{},{key:""});
+            if (before !== after) changes.set(path,after);
+          } catch (e) {
+            if ((e.status && e.status !== 404) || ["TimeoutError","AbortError","TypeError"].includes(e.name)) throw e;
+            batch.skipped++;
+            if (batch.issues.length < 4) batch.issues.push(slug + ": " + String(e.message || "Cannot read safely").slice(0,155));
+          }
+          batch.cursor++;
+        }
+        try {
+          await view.commit(changes,"Check and update problem READMEs");
+          Object.assign(job,batch,{updated:job.updated+changes.size});
+          break;
+        } catch (e) {
+          if (!e.branchChanged || attempt === 2) throw e;
+        }
+      }
+    }
+    job.done = job.cursor >= job.total;
+  } catch (e) { job.error = syncMessage(e).message; }
+  const progress = {...job}; delete progress.slugs;
+  await chrome.storage.local.set({readmeProgress:progress,...(!job.done ? {readmeJob:job} : {})});
+  if (job.done) {
+    await chrome.storage.local.remove("readmeJob");
+    await recordActivity(auditText(job),job.skipped ? "README_CHECK" : "");
+  }
+  else if (!job.error) await createAlarm(README_ALARM,{delayInMinutes:1});
+}
+
+async function sync(d) {
   const s = await settings();
   await requireReady(s);
-  const key = dry ? "" : await loadGeminiKey();
-  if (repair && refresh && !dry && !key) throw new Error(GEMINI_SETUP);
+  const key = await loadGeminiKey();
   const github = GH.client(s);
   const p = problemInfo(d);
   if (!validSlug(p.slug)) throw new Error("Select an existing problem.");
   if (d.problem.title) p.fromSubmissionTitle = p.title;
-  const ext = repair ? "" : safeCode(d);
-  const profile = await lookupProfile(d,GH.normalizeRepo(s.repo || s.githubRepo),{dry});
+  const ext = safeCode(d);
+  const previous = await savedProfile("lcPublishedProfile");
+  const dest = GH.normalizeRepo(s.repo || s.githubRepo);
+  const profile = await lookupProfile(d,dest);
   for (let i=0;i<3;i++) {
     const view = await github.snapshot();
-    const solutionPath = ext ? p.slug + "/solution." + ext : "";
+    const solutionPath = p.slug + "/solution." + ext;
     const readmePath = p.slug + "/README.md";
-    const prev = solutionPath ? await view.read(solutionPath) : "";
-    const changed = solutionPath ? merge(prev,d.code,ext,today()) : {text:"",kind:"repair"};
+    const prev = await view.read(solutionPath);
+    const changed = merge(prev,d.code,ext,today());
     const before = await view.read(readmePath);
     const opts = {key,
-      repair:repair && refresh, targetCode:d.code?.replace(/\r\n?/g,"\n").replace(/\n+$/,"")};
+      targetCode:d.code?.replace(/\r\n?/g,"\n").replace(/\n+$/,"")};
     const currentProblem = {...p};
     const next = await buildProblem(view,currentProblem,before,solutionPath,changed,opts);
     const root = await view.read("README.md");
+    const recorded = readRecords(root,"dashboard").profile;
+    const stable = profile && validProfile(recorded,profile.username) && /^\d{4}-\d{2}-\d{2}$/.test(recorded.date) &&
+      (recorded.all > profile.all || (recorded.all === profile.all && recorded.date > profile.date)) ? recorded : profile;
     const changes = await prepareDashboard(view,currentProblem,solutionPath,root,
-      repair ? null : {id:d.submissionId},profile);
+      {id:d.submissionId},stable);
     if (solutionPath && changed.text !== prev) changes.set(solutionPath,changed.text);
     if (next !== before) changes.set(readmePath,next);
-    if (dry) return {message:changes.size ? "Would update: " + [...changes.keys()].join(", ") :
-      "No structural README updates needed.", files:[...changes.keys()]};
     try {
       const url = await view.commit(changes, commitMessage(changed.kind, currentProblem, ext, d.submissionId));
+      try {
+        await persistSnapshot(view.repo,stable);
+        const previousCount = equalName(previous?.repo,dest) && equalName(previous?.username,stable?.username)
+          ? previous.all : (await confirmedProfile())?.all || 0;
+        if ((stable?.all || 0) <= previousCount) await queueStats(previousCount);
+      } catch {}
       const labels = {duplicate:"Duplicate code skipped",comments:"Existing approach updated",
         first:"New solution saved",append:"New approach appended",repair:"README synced"};
       return {url,message:labels[changed.kind]+(opts.aiFailed ? " · Gemini notes unavailable." :
@@ -632,7 +796,17 @@ function validSender(type, sender) {
   if (!sender.tab || sender.tab.incognito || sender.frameId !== 0 || typeof sender.url !== "string") return false;
   try { return new URL(sender.url).origin === "https://leetcode.com"; } catch { return false; }
 }
+chrome.alarms?.onAlarm.addListener(({name}) => {
+  if (name === README_ALARM) return schedule(runAudit).catch(() => {});
+  if ([STATS_ALARM,STATS_RETRY].includes(name)) return schedule(async () => {
+    if (name === STATS_ALARM) await armPeriodic();
+    await refreshAutomaticStats();
+  }).catch(() => {});
+});
+chrome.runtime.onStartup?.addListener(() => { void armPeriodic().catch(() => {}); });
 chrome.runtime.onInstalled?.addListener(({reason}) => {
+  void armPeriodic().catch(() => {});
+  if (reason === "update") void schedule(() => queueStats(0)).catch(() => {});
   if (reason === "install") chrome.tabs.create({url:chrome.runtime.getURL("popup.html")+"?settings=1"}).catch(() => {});
 });
 chrome.runtime.onMessage.addListener((m,sender,respond) => {
@@ -659,19 +833,31 @@ chrome.runtime.onMessage.addListener((m,sender,respond) => {
     if (m.type === "TODAY_STATS") return await todaysArchiveCount();
     if (m.type === "SETUP_STATE") {
       const s = await settings();
-      const {gilActivity} = await chrome.storage.local.get("gilActivity");
-      return {...await setupState(s),configuredRepo:s.repo || s.githubRepo || "",
+      void armPeriodic().catch(() => {});
+      const {gilActivity,readmeProgress} = await chrome.storage.local.get(["gilActivity","readmeProgress"]);
+      const state = await setupState(s);
+      const sample = await savedProfile("lcPublishedProfile");
+      const stats = state.ready && equalName(sample?.repo,state.repo) && equalName(sample?.username,state.profile.username)
+        ? sample : state.profile;
+      const audit = equalName(readmeProgress?.repo,state.repo) && equalName(readmeProgress?.username,state.profile?.username)
+        ? auditText(readmeProgress) : "";
+      return {...state,stats,audit,configuredRepo:s.repo || s.githubRepo || "",
         tokenSaved:Boolean(s.githubToken),activity:gilActivity || null};
     }
     if (m.type === "CONNECT_GITHUB") return schedule(() => connectGitHub(m.repo,m.token));
     if (m.type === "HISTORY_DATA") {
       await requireReady();
       const view = await GH.client(await settings()).snapshot();
-      return {repo:view.repo, rows:STATS.catalog(view,await view.read("README.md"))};
+      const root = await view.read("README.md");
+      const rows = STATS.catalog(view,root);
+      const events = Object.values(readRecords(root,"dashboard").events || {});
+      const date = today();
+      const count = new Set(events.filter(x=>x?.date===date && validSlug(x.slug)).map(x=>x.slug)).size;
+      return {repo:view.repo,rows,stats:{...view.stats,count,archived:rows.length}};
     }
     if (m.type === "CHECK_PROFILE") return schedule(() => checkProfile(m.url));
     if (m.type === "CONFIRM_PROFILE") return schedule(() => confirmProfile(m.ticket));
-    if (m.type === "PUBLISH_PROFILE") return schedule(() => publishProfile(m.repo));
+    if (m.type === "CHECK_ALL_READMES") return schedule(startAudit);
     if (m.type === "GET_PROFILE") {
       const profile = await confirmedProfile();
       return {profile,url:profile ? publicProfileUrl(profile.username) : ""};
@@ -696,18 +882,6 @@ chrome.runtime.onMessage.addListener((m,sender,respond) => {
       if (result.ok !== true) throw new Error("Gemini answered, but the test response was unexpected.");
       return {message:"Gemini responded successfully."};
     }
-    if (m.type === "LIST") {
-      await requireReady();
-      const view = await GH.client(await settings()).snapshot();
-      const slugs = [...new Set([...view.entries.keys()].map(p => pathPattern.exec(p)?.[1]).filter(Boolean))].sort();
-      return {slugs,message:slugs.length + " problem folder(s) found."};
-    }
-    if (m.type === "PREVIEW" || m.type === "REPAIR") return schedule(async () => {
-      const {profile} = await requireReady();
-      if (m.type === "REPAIR") await assertAccount(profile.username);
-      const problem = await lookupProblem(m.slug);
-      return sync({problem},true,m.type === "PREVIEW",Boolean(m.refresh));
-    });
     if (m.type === "RETRY") return schedule(async () => {
       const {pendingSync} = await chrome.storage.local.get("pendingSync");
       if (!pendingSync) return {message:"No failed submission to retry."};

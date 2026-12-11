@@ -102,7 +102,8 @@
         await api("/git/trees","POST",{base_tree:baseTree,
           tree:[{path:entry.path,mode:entry.mode,type:entry.type,sha:entry.sha}]});
       }
-      return {repo, entries, read, commit, verifyWrite};
+      return {repo, entries, read, commit, verifyWrite,
+        stats:{stars:info.stargazers_count, forks:info.forks_count}};
     }
     return {info:() => api(), snapshot};
   }

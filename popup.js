@@ -20,11 +20,13 @@ function profileButtons() {
   const enabled = Boolean(setup?.repo);
   $("profileUrl").disabled = $("checkProfile").disabled = busy || !enabled;
   $("confirmProfile").disabled = busy || !enabled || !preview;
-  $("publishProfile").disabled = busy || !setup?.ready || !saved;
+  $("confirmProfile").hidden = Boolean(setup?.ready && !preview);
+  $("checkProfile").hidden = Boolean(setup?.ready && saved && !preview && $("profileUrl").value === savedProfileUrl(saved));
   $("githubStep").hidden = Boolean(enabled && !setup.ready && !editGitHub);
   $("leetcodeStep").hidden = !enabled || (!setup.ready && editGitHub);
   $("githubLinkedNote").hidden = !enabled || setup.ready;
 }
+const savedProfileUrl = p => "https://leetcode.com/u/" + encodeURIComponent(p.username) + "/";
 function showProfile(profile, url) {
   $("profilePreview").hidden = !profile;
   if (!profile) return;
@@ -109,15 +111,6 @@ $("confirmProfile").onclick = () => run(async () => {
   showIssue(result.message,"");
   return result.message;
 },profileMessage);
-$("publishProfile").onclick = () => run(async () => {
-  if (!saved) throw new Error("Confirm a profile first.");
-  const repo = setup?.repo;
-  if (!repo) throw new Error("Save a GitHub repository first.");
-  if (!confirm("Publish @" + saved.username + " and its public counts to " + repo +
-      "/README.md, and refresh them on future syncs?")) return "Nothing published.";
-  return (await send("PUBLISH_PROFILE",{repo})).message;
-},profileMessage);
-
 $("save").onclick = () => run(async () => {
   const r = await send("CONNECT_GITHUB",{repo:$("repo").value.trim(),token:$("githubToken").value.trim()});
   $("githubToken").value = "";
@@ -133,20 +126,19 @@ $("github").onclick = () => run(async () => {
 });
 $("gemini").onclick = () => run(async () => (await send("TEST_GEMINI")).message);
 $("retry").onclick = () => run(async () => (await send("RETRY")).message);
-$("list").onclick = () => run(async () => {
-  const r = await send("LIST");
-  $("problem").replaceChildren(new Option("Choose a problem",""),...r.slugs.map(s => new Option(s,s)));
-  return r.message;
-});
-for (const [id,type,refresh] of [["preview","PREVIEW",false],["repair","REPAIR",false],["notes","REPAIR",true]]) {
-  $(id).onclick = () => {
-    const slug = $("problem").value;
-    if (!slug) return message("Load problems and select one first.");
-    const prompt = refresh ? "Send the next approach that needs notes to Gemini and update the README?" :
-      "Update README sections for " + slug + "? No code or metadata files will be deleted.";
-    if (type === "REPAIR" && !confirm(prompt)) return;
-    run(async () => (await send(type,{slug,refresh})).message);
-  };
+$("checkReadmes").onclick = () => run(async () =>
+  (await send("CHECK_ALL_READMES")).message, text => { $("readmeProgress").textContent = text; });
+
+function showStats(prefix, info) {
+  const values = prefix === "lc"
+    ? {lcTotal:info?.all,lcEasy:info?.easy,lcMedium:info?.medium,lcHard:info?.hard}
+    : {ghTotal:info?.archived,ghToday:info?.count,ghStars:info?.stars,ghForks:info?.forks};
+  Object.entries(values).forEach(([id,value])=>{
+    $(id).textContent = Number.isSafeInteger(value) ? value.toLocaleString() : "—";
+  });
+  $(prefix+"Caption").textContent = prefix === "lc" ?
+    (info ? "@" + info.username + " · snapshot " + info.date : "Link your LeetCode profile to see your progress.") :
+    (info ? info.repo + " · stats for this solutions repository" : "Repository stats are not available yet.");
 }
 
 let historyRows = [];
@@ -201,6 +193,7 @@ async function loadHistory() {
     if (!/^[a-z0-9-]+\/[a-z0-9_.-]+$/i.test(result.repo||"")) throw new Error("Invalid repository.");
     historyRepo = result.repo;
     historyRows = Array.isArray(result.rows) ? result.rows : [];
+    showStats("gh",{...result.stats,repo:result.repo});
     const filter = $("historyLanguage");
     const prev = filter.value;
     const names = [...new Set(historyRows.flatMap(row => row.files.map(f => f.language)))].sort();
@@ -230,6 +223,11 @@ async function refreshSetup() {
   $("archiveTools").hidden = !setup.ready;
   $("openProfile").hidden = !setup.ready;
   $("accountName").textContent = saved ? "@" + saved.username : "Profile";
+  const hour = new Date().getHours();
+  const greetings = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  $("greeting").textContent = greetings + (saved ? ", @" + saved.username : "") + "!";
+  showStats("lc",setup.stats);
+  $("readmeProgress").textContent = setup.audit || "";
   $("syncState").textContent = setup.ready ? "Auto-sync enabled" : "Auto-sync paused";
   $("setupStep").textContent = setup.ready ? "Linked accounts" : setup.repo && !editGitHub ? "Step 2 of 2" : "Step 1 of 2";
   $("setupTitle").textContent = setup.ready ? "Connection settings" : "Let’s get you connected";
@@ -257,7 +255,7 @@ async function refreshSetup() {
     historyRepo = "";
     historyRows = [];
     $("historyList").replaceChildren();
-    $("problem").replaceChildren(new Option("Choose a problem",""));
+    showStats("gh",null);
   }
   if (setup.ready && (!wasReady || wasRepo !== setup.repo)) void loadHistory();
 }
@@ -287,16 +285,6 @@ function restoreGilToast() {
   target.append($("gilToast"));
 }
 
-const answers = {
-  token:"Make a fine-grained GitHub token for just your destination repo. Pick the account that owns it, select only the repo, and set Contents → Read and write. Paste it only in the token field.",
-  permission:"A GitHub 403 usually means the token can’t write. Check its resource owner, selected repository, and Contents → Read and write. For an organization, check token approval. If Test GitHub passes but a push fails at Update branch, check the branch rules.",
-  account:"Open leetcode.com, sign in to the username shown in your Profile, and refresh the tab. Gil blocks a push if the session or submission owner differs. After switching back, resubmit or retry a previously verified failed push.",
-  archive:"Only Accepted submissions from your linked account are archived. Different approaches stay together, and duplicate code doesn’t create another solution. Search older solves in Full solution history.",
-  retry:"After fixing the error, use Retry failed push while signed in to the same LeetCode account. If nothing was queued, submit again. A submission from another account is never queued.",
-  record:"Refresh the LeetCode tab and submit again. Gil needs to verify the exact submission, its owner, and its Accepted status. If this error repeats, the LeetCode verification response needs checking.",
-  setup:"First initialize a GitHub repository with a README, then connect it with a repo-scoped token. Next, confirm the URL for the LeetCode account you’re signed into. GitHub sync stays off until both steps are done.",
-  fallback:"I can help with setup, tokens, GitHub 403s, account mismatches, and failed pushes. Pick a suggestion or ask about one of those."
-};
 function bubble(text,user=false) {
   const p = document.createElement("p");
   p.className = "gil-bubble";
@@ -461,14 +449,7 @@ function bindGitHubTour() {
   });
 }
 
-function helpFor(code) {
-  if (code === "GITHUB_RATE") return "GitHub is rate-limiting requests. Wait and retry later rather than repeatedly testing.";
-  if (code === "GITHUB_403") return answers.permission;
-  if (code === "GITHUB_ACCESS") return answers.token;
-  if (code === "LC_RECORD") return answers.record;
-  if (code.startsWith("LC_")) return answers.account;
-  return answers.setup;
-}
+const helpFor = code => GilHelp.answerById(GilHelp.byCode[code]);
 async function initializeDashboard() {
   const gil = document.querySelector(".sticker .gil-art");
   $("helpMascot").append(gil.cloneNode(true));
@@ -481,25 +462,16 @@ async function initializeDashboard() {
   };
   $("gilHelp").onkeydown = e => { if (e.key === "Escape") $("closeGil").click(); };
   bindGitHubTour();
-  $("gil403").onclick = () => bubble(answers.permission);
-  $("gilAccount").onclick = () => bubble(answers.account);
+  $("gil403").onclick = () => bubble(GilHelp.answerById("forbidden"));
+  $("gilAccount").onclick = () => bubble(GilHelp.answerById("mismatch"));
   $("gilAsk").onsubmit = e => {
     e.preventDefault();
     const input = $("gilQuestion");
     const q = input.value.trim();
     input.value = "";
     if (!q) return;
-    if (/gh[pousr]_|github_pat_|AIza[0-9A-Za-z_-]{16,}/i.test(q)) {
-      return bubble("That looks like a credential. It was not posted. Paste tokens only in Connection settings.");
-    }
-    bubble(q,true);
-    const key = /403|permission|write|forbidden/i.test(q) ? "permission" :
-      /account|mismatch|sign.in|wrong user/i.test(q) ? "account" :
-      /token|scope/i.test(q) ? "token" :
-      /retry|failed push/i.test(q) ? "retry" :
-      /history|duplicate|archive|approach/i.test(q) ? "archive" :
-      /setup|connect|start|work/i.test(q) ? "setup" : "fallback";
-    bubble(answers[key]);
+    if (!GilHelp.containsSecret(q)) bubble(q,true);
+    bubble(GilHelp.answer(q,{code:activeIssue,ready:setup?.ready}));
   };
   $("toastClose").onclick = () => { $("gilToast").hidden = true; };
   $("toastHelp").onclick = () => openGil(helpFor(activeIssue));
@@ -526,8 +498,50 @@ async function initializeDashboard() {
     $("githubToken").value = "";
     if (activeIssue && $("gilHelp").hidden) $("gilToast").hidden = false;
   });
+  $("contactForm").onsubmit = e => {
+    e.preventDefault();
+    const name = $("contactName").value.trim();
+    const body = $("contactMessage").value.trim();
+    const status = $("contactStatus");
+    if (!name || !body) { status.textContent = "Please enter your name and message."; return; }
+    if (GilHelp.containsSecret(body) || GilHelp.containsSecret(name)) {
+      status.textContent = "Please remove the credential before opening a draft.";
+      return;
+    }
+    const subject = encodeURIComponent("LeetCode Pusher feedback");
+    const text = encodeURIComponent(body + "\r\n\r\nFrom: " + name);
+    const destination = document.createElement("a");
+    destination.href = "mailto:kstramyasriswarupa@gmail.com?subject="+subject+"&body="+text;
+    destination.textContent = "Open draft again";
+    status.replaceChildren("Ready to send from your mail app. ",destination);
+    destination.click();
+  };
+  let historyRefresh;
   chrome.storage.onChanged.addListener((changes,area) => {
-    if (area === "local" && changes.gilActivity) displayActivity(changes.gilActivity.newValue);
+    if (area !== "local") return;
+    if (changes.gilActivity) {
+      displayActivity(changes.gilActivity.newValue);
+      if (setup?.ready && !changes.gilActivity.newValue?.code &&
+          /solution|approach|duplicate/i.test(changes.gilActivity.newValue?.text || "")) {
+        clearTimeout(historyRefresh);
+        historyRefresh = setTimeout(loadHistory,250);
+      }
+    }
+    if (changes.lcPublishedProfile) {
+      const p = changes.lcPublishedProfile.newValue;
+      if (p?.repo === setup?.repo && p?.username?.toLowerCase() === saved?.username?.toLowerCase()) {
+        showStats("lc",p);
+        if (!preview) showProfile(p,savedProfileUrl(p));
+      }
+    }
+    if (changes.readmeProgress) {
+      const job = changes.readmeProgress.newValue;
+      if (job?.repo === setup?.repo && job?.username?.toLowerCase() === saved?.username?.toLowerCase()) {
+        $("readmeProgress").textContent = job.error ? "README check paused: " + job.error + " Use the same button to resume." :
+          (job.done ? "Finished: " : "Checking: ") + job.cursor + "/" + job.total + " checked · " + job.updated +
+          " updated · " + job.skipped + " need attention" + (job.done && job.issues.length ? ". " + job.issues.join(" · ") : ".");
+      }
+    }
   });
   await refreshSetup();
   const help = new URLSearchParams(location.search).has("help");

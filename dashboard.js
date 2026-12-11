@@ -98,9 +98,10 @@
       " Easy · " + profile.medium + " Medium · " + profile.hard + " Hard";
     return [
       "## LeetCode in numbers",
-      withCard ? "[![" + alt + "](" + cardPath + ")](" + link + ")" : "**" + alt + "**",
+      withCard ? "[![" + alt + "](" + cardPath + ")](" + link + ")" : "",
+      "**" + alt + "**",
       "[@" + md(profile.username) + "](" + link + ") · All-time LeetCode totals · Snapshot " + profile.date
-    ].join("\n\n");
+    ].filter(Boolean).join("\n\n");
   }
   function catalog(view,readme) {
     const data=readRecords(readme,"dashboard");

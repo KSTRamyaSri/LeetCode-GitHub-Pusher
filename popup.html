@@ -135,6 +135,25 @@ details ol{font-size:13px;margin:8px 0;padding-left:20px}
 .tour-actions{display:flex;gap:9px;flex-wrap:wrap;margin:12px 0}
 .tour-body details{background:#fffdf7;border:0;border-radius:12px;padding:7px 0 0}
 #tourHandoff{border:1px solid #cce3d4;background:#e4f6ed;margin:0 0 13px}
+.stats-desk{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:13px}
+.stat-card{min-width:0;position:relative;padding:16px clamp(13px,3vw,26px);border-radius:20px;border:1px solid #d4e3d9}
+.stat-card.lc{background:linear-gradient(110deg,#f8fcf3,#e5f7ec);border-left:5px solid #8ec2a4}
+.stat-card.gh{background:linear-gradient(120deg,#fbf9ff,#eeedff);border-left:5px solid #ada7e3}
+.stat-card h2{font-size:clamp(22px,3vw,29px);margin:6px 0;letter-spacing:-.055em}
+.stat-total{font-size:clamp(35px,6vw,58px);font-weight:880;line-height:1;letter-spacing:-.075em;font-variant-numeric:tabular-nums}
+.stat-sub{font-size:13px;margin:5px 0 12px}
+.stat-cells{display:flex;gap:7px;flex-wrap:wrap}
+.stat-cells span{background:#ffffffc7;border:1px solid #e0e5da;border-radius:10px;padding:5px 9px;font-size:12px;white-space:nowrap}
+.stat-cells .easy{background:#dff4e9}.stat-cells .medium{background:#fff4c9}.stat-cells .hard{background:#fae3ef}
+#greeting{width:max-content;max-width:100%;padding:5px 10px;border-radius:90px;background:#fffdf7;margin-top:16px;font-weight:800;color:#245740}
+.desk-activity{background:#fffdf7;border:1px solid var(--line);border-radius:16px;padding:0 14px 12px}
+.desk-activity .activity{padding-left:0;border:0;background:transparent}
+.desk-activity .actions{margin:0}
+.contact{background:#fffdf8}
+.contact .panel-head{background:var(--mint)}
+.contact-form{max-width:650px}
+.contact-form textarea{resize:vertical;min-height:100px;width:100%;font:inherit;color:var(--ink);background:#f9fcf9;border:1px solid var(--line);border-radius:12px;padding:9px 11px}
+@media(max-width:580px){.stats-desk{grid-template-columns:1fr}.activity{display:block}}
 </style>
 </head>
 <body>
@@ -154,19 +173,32 @@ details ol{font-size:13px;margin:8px 0;padding-left:20px}
 <main id="sheet" class="sheet" hidden>
   <nav class="topbar" aria-label="Dashboard controls">
     <span class="serial" id="syncState">Checking setup…</span>
-    <div class="actions"><button id="askGil" class="mark" aria-expanded="false">✦ Ask Gil</button>
-    <button id="openProfile" type="button" aria-haspopup="dialog" hidden><span aria-hidden="true">◉</span> <span id="accountName">Profile</span></button></div>
+    <div class="actions"><button id="openProfile" type="button" aria-haspopup="dialog" hidden><span aria-hidden="true">◉</span> <span id="accountName">Profile</span></button></div>
   </nav>
-  <section class="activity" aria-label="Latest extension activity"><b class="kicker">Latest activity</b><p id="status" role="status">Ready.</p></section>
   <header class="hero">
     <div>
       <div class="brand-lockup"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect x="1" y="1" width="46" height="46" rx="16" fill="#1e7853"/><path d="M13 15h15l7 7v12h-22z" fill="#fdf7d0"/><path d="M28 15v7h7z" fill="#f4aacd"/><path d="m18 26 4 4 7-8" fill="none" stroke="#1e7853" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.4" fill="#c7c4fb"/></svg><span>LeetCode Pusher</span></div>
-      <div class="kicker">Your practice desk</div>
+      <div id="greeting" class="kicker">Welcome to your practice desk</div>
       <h1>A little better,<br>every solve.</h1>
       <p>Save your code, keep the reasoning, and see your progress grow.</p>
     </div>
     <div class="sticker" aria-hidden="true"><svg class="gil-art" viewBox="0 0 120 120" aria-hidden="true"><ellipse cx="60" cy="107" rx="32" ry="5.5" fill="#29815a" opacity=".15"/><path d="M60 34c-2-13 6-23 18-26-2 12-8 19-18 26Z" fill="#398961"/><path d="M61 33c-5-11-13-15-23-13 4 10 12 14 23 13Z" fill="#82c7a0"/><path d="M28 78c-9-2-14-7-15-14 8-3 14 3 18 8m60 0c4-5 11-11 18-8-1 7-7 12-15 14" fill="#a6dec1" stroke="#24744e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 76c0-26 14-43 33-43s33 17 33 43c0 17-11 24-33 24s-33-7-33-24Z" fill="#b5e7ca" stroke="#24744e" stroke-width="2.2"/><path d="M35 72c4-11 9-17 16-22" fill="none" stroke="#f5fff4" stroke-width="4" stroke-linecap="round"/><ellipse cx="43" cy="78" rx="6" ry="3.5" fill="#f3a9c7"/><ellipse cx="77" cy="78" rx="6" ry="3.5" fill="#f3a9c7"/><ellipse cx="49" cy="70" rx="2.7" ry="4" fill="#193d2d"/><ellipse cx="71" cy="70" rx="2.7" ry="4" fill="#193d2d"/><path d="M56 77q4 6 8 0" fill="none" stroke="#193d2d" stroke-width="2" stroke-linecap="round"/><path d="M102 36v12m-6-6h12M20 38v8m-4-4h8" stroke="#886ab7" stroke-width="2" stroke-linecap="round"/></svg><span class="sticker-label">Meet Gil</span></div>
   </header>
+
+  <section id="statsDesk" class="stats-desk" aria-label="Practice and repository statistics">
+    <article class="stat-card lc"><b class="kicker">01 / All-time LeetCode</b><h2>Problems solved</h2>
+      <div class="stat-total" id="lcTotal">—</div><p class="stat-sub" id="lcCaption">Link your LeetCode profile to see your progress.</p>
+      <div class="stat-cells"><span class="easy">Easy <b id="lcEasy">—</b></span><span class="medium">Medium <b id="lcMedium">—</b></span><span class="hard">Hard <b id="lcHard">—</b></span></div>
+    </article>
+    <article class="stat-card gh"><b class="kicker">02 / GitHub archive</b><h2>Problems archived</h2>
+      <div class="stat-total" id="ghTotal">—</div><p class="stat-sub" id="ghCaption">Connect GitHub to see your repository activity.</p>
+      <div class="stat-cells"><span>Today <b id="ghToday">—</b></span><span>Stars <b id="ghStars">—</b></span><span>Forks <b id="ghForks">—</b></span></div>
+    </article>
+  </section>
+  <section class="desk-activity" aria-label="Latest extension activity and help">
+    <div class="activity"><b class="kicker">Latest activity</b><p id="status" role="status">Ready.</p></div>
+    <div class="actions"><button id="askGil" type="button" class="mark" aria-expanded="false" aria-controls="gilHelp">✦ Ask Gil</button></div>
+  </section>
 
   <dialog id="profileDialog" aria-label="Linked accounts"></dialog>
   <dialog id="tourDialog" aria-labelledby="tourTitle">
@@ -250,17 +282,16 @@ details ol{font-size:13px;margin:8px 0;padding-left:20px}
         <label for="profileUrl">Public profile URL</label>
         <div class="picker">
           <input id="profileUrl" type="url" placeholder="https://leetcode.com/u/username/" autocomplete="off" spellcheck="false">
-          <button id="checkProfile">Check profile</button>
+          <button id="checkProfile" type="button">Verify profile</button>
         </div>
         <div class="box" id="profilePreview" hidden>
           <a id="profileLink" target="_blank" rel="noopener noreferrer"></a>
           <p id="profileCounts"></p>
         </div>
         <div class="actions">
-          <button id="confirmProfile" disabled>Use this profile</button>
-          <button id="publishProfile" class="primary" disabled>Publish stats to main README</button>
+          <button id="confirmProfile" type="button" class="primary" disabled>Confirm and enable automatic stats</button>
         </div>
-        <p id="profileStatus" class="note" role="status">Keep a signed-in leetcode.com tab open. I’ll check that it matches this URL.</p>
+        <p id="profileStatus" class="note" role="status">Keep a signed-in leetcode.com tab open. After you confirm this profile, its public solved counts update automatically in the main README of the connected repo. Only repeat this step to change accounts.</p>
         <p id="githubLinkedNote" class="note" hidden>GitHub is verified. <button id="editStepGitHub" type="button">Edit GitHub</button></p>
       </div>
     </section>
@@ -268,9 +299,17 @@ details ol{font-size:13px;margin:8px 0;padding-left:20px}
 
   <div id="archiveTools" hidden>
   <section class="panel study" aria-labelledby="sync-title">
-    <div class="panel-head"><b>01</b><h2 id="sync-title">Sync controls</h2></div>
-    <div class="pad actions"><button id="github">Test GitHub</button><button id="retry">Retry failed push</button>
+    <div class="panel-head"><b>01</b><h2 id="sync-title">Connection tests</h2></div>
+    <div class="pad actions"><button id="github">Test GitHub</button><button id="gemini">Test Gemini</button><button id="retry">Retry failed push</button>
       <button id="tourAgain">Replay Gil’s guide</button></div>
+  </section>
+
+  <section class="panel study" aria-labelledby="study-title">
+    <div class="panel-head"><b>02</b><h2 id="study-title">README maintenance</h2></div>
+    <div class="pad"><button id="checkReadmes" class="primary" type="button">Check any README updates</button>
+      <p class="note">Checks every archived problem. Updates missing or outdated generated sections without changing your solution code, custom README text, or existing Gemini notes.</p>
+      <p class="note" id="readmeProgress" role="status"></p>
+    </div>
   </section>
 
   <section class="panel study" aria-labelledby="history-title">
@@ -287,25 +326,6 @@ details ol{font-size:13px;margin:8px 0;padding-left:20px}
     </div>
   </section>
 
-  <section class="panel study" aria-labelledby="study-title">
-    <div class="panel-head"><b>04</b><h2 id="study-title">README studio</h2></div>
-    <div class="pad">
-      <label for="problem">Saved problem</label>
-      <div class="picker">
-        <select id="problem"><option value="">Choose a problem</option></select>
-        <button id="list" class="alt">Load problems</button>
-      </div>
-      <div class="actions">
-        <button id="notes" class="primary">Generate next AI note</button>
-        <button id="preview">Preview changes</button>
-        <button id="repair">Sync README</button>
-        <button id="gemini">Test Gemini</button>
-      </div>
-      <details><summary>Optional: enable Gemini on a private copy</summary>
-        <p class="note">Copy <code>.env.example</code> to <code>.env</code> next to <code>manifest.json</code>, set <code>GEMINI_API_KEY</code>, and reload this extension. Missing key? GitHub sync still works. Enabling Gemini sends solution code and problem context to Google for analysis. Never publish or share a folder that includes your <code>.env</code>.</p>
-      </details>
-    </div>
-  </section>
 
   </div>
   <footer class="footer-guide" aria-label="Setup and sync tips">
@@ -316,8 +336,24 @@ details ol{font-size:13px;margin:8px 0;padding-left:20px}
       <p class="note"><strong>GitHub rate limit:</strong> Wait before retrying.</p>
       <p class="note"><strong>Wrong or unverified LeetCode account:</strong> Sign in to the linked account, refresh the tab, then submit again. If Gil still can’t verify the submission, nothing is pushed.</p>
       <p class="note"><strong>Nothing after Accepted?</strong> Verify both accounts in this extension, refresh the LeetCode tab, then resubmit. If a verified push failed, use Retry failed push.</p>
+      <p class="note"><strong>Gemini is off or returning an error:</strong> Use your private <code>.env</code> beside <code>manifest.json</code>, reload, and use Test Gemini. Never share the key. Sync works without Gemini.</p>
+      <p class="note"><strong>Stats look one solve behind:</strong> Wait for the automatic retry. LeetCode may publish the new total after the Accepted verdict. The GitHub archive count is separate.</p>
     </details>
   </footer>
+  <section class="panel contact" aria-labelledby="contact-title">
+    <div class="panel-head"><b>✦</b><h2 id="contact-title">Want to connect?</h2></div>
+    <div class="pad">
+      <p class="note">Feedback, bug reports, or an idea for the next version? Send Ramya a note.</p>
+      <div class="actions"><a href="https://github.com/KSTRamyaSri" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a href="https://www.linkedin.com/in/kstramyasri" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a></div>
+      <form id="contactForm" class="contact-form">
+        <label for="contactName">Your name</label><input id="contactName" autocomplete="name" maxlength="80" required>
+        <label for="contactMessage">Your message</label><textarea id="contactMessage" maxlength="1200" required placeholder="What happened, or what would you like to see?"></textarea>
+        <p class="note">Don’t include tokens, keys, passwords or private code. This opens an email draft; send it from your mail app.</p>
+        <div class="actions"><button type="submit" class="primary">Open email draft ↗</button></div>
+        <p class="note" id="contactStatus" role="status">Email: <a href="mailto:kstramyasriswarupa@gmail.com">kstramyasriswarupa@gmail.com</a></p>
+      </form>
+    </div>
+  </section>
   <aside id="gilToast" aria-label="Gil sync notification" hidden><strong>✦ Gil</strong>
     <button id="toastClose" aria-label="Dismiss sync notification">×</button><p id="toastText" role="alert"></p>
     <button id="toastHelp">How do I fix this?</button>
@@ -327,11 +363,12 @@ details ol{font-size:13px;margin:8px 0;padding-left:20px}
     <div class="gil-body"><div id="gilLog" role="log" aria-live="polite"></div>
       <div class="actions"><button id="gilTour">Watch GitHub guide</button><button id="gil403">Fix a 403</button>
         <button id="gilAccount">Account mismatch</button></div>
-      <form id="gilAsk"><input id="gilQuestion" maxlength="180" autocomplete="off" aria-label="Ask a setup or sync question" placeholder="Ask about setup or sync"><button>Ask</button></form>
-      <p class="note">Built-in help. Don’t enter tokens or passwords.</p>
+      <form id="gilAsk"><input id="gilQuestion" maxlength="180" autocomplete="off" aria-label="Ask a setup or sync question" placeholder="Try: Why are my stats behind?"><button>Ask</button></form>
+      <p class="note">Local guide for this extension. Don’t enter tokens or passwords.</p>
     </div>
   </aside>
 </main>
+<script src="gil-help.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>
